@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>水沐燒肉 會員規則</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:#0f1a15;color:#ece6d6;line-height:1.7}
+.wrap{max-width:560px;margin:auto;padding:22px 18px 40px}
+h1{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;font-size:28px;margin:6px 0 2px;color:#e9d6a0;letter-spacing:.08em}
+.sub{color:#9fae9f;font-size:14px;margin-bottom:18px}
+h2{font-family:"Noto Serif TC","Songti TC",serif;font-size:19px;color:#e9d6a0;margin:28px 0 10px;padding-bottom:6px;border-bottom:1px solid #2c4236}
+.box{background:#16251d;border:1px solid #2c4236;border-radius:14px;padding:14px 16px;margin:10px 0}
+.tier{display:flex;gap:12px;align-items:center;background:#16251d;border:1px solid #2c4236;border-radius:14px;padding:10px;margin:10px 0}
+.tier img{width:132px;border-radius:9px;flex:none;box-shadow:0 3px 10px rgba(0,0,0,.5)}
+.tier b{font-size:17px;color:#f3ead3}.tier .m{font-size:13px;color:#b9c4b8}.tier .x{color:#e9cf86;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:15px}td{padding:8px 4px;border-bottom:1px solid #2c4236}td.p{text-align:right;color:#e9cf86;font-weight:700;white-space:nowrap}
+small{color:#9fae9f}ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
+.foot{color:#7f8f83;font-size:12px;margin-top:28px}
+</style></head><body><div class="wrap">
+<h1>水沐燒肉 會員規則</h1>
+<div class="sub">消費集點、兌換獎勵、會員等級一次看懂</div>
+<div id="app">載入中…</div>
+<div class="foot">本店保留調整會員規則之權利，實際內容以店內公告及 LINE 官方帳號為準。</div>
+</div>
+<script>
+var API="https://script.google.com/macros/s/AKfycbxSeFXnK5SngasSkOZd-SFlc8laGsjLY0JnfBf4odBJerr5B06UwlSPOdRDj3gKVu2oNQ/exec";
+var FALLBACK={rate:100,rw:[{n:"飲品一杯",p:20,c:"可樂/雪碧/可爾必思/十六茶"},{n:"ASAHI 生啤一杯",p:30,c:"限 18 歲以上"},{n:"鹽昆布牛舌一份",p:100,c:"招牌，兌換後當場出餐"}],
+tiers:[{n:"一般",min:0,mul:1,g:"",gd:30},{n:"銀卡",min:8000,mul:1.2,g:"ASAHI 生啤一杯",gd:30},{n:"金卡",min:20000,mul:1.5,g:"鹽昆布牛舌一份",gd:30},{n:"黑卡",min:50000,mul:2,g:"主廚精選和牛一份",gd:30}],
+tm:12,tv:12,exp:12,rem:30,jg:"豬肉 50g",jgd:30,bg:"經典牛肉"};
+function e(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function money(n){return "$"+Number(n).toLocaleString()}
+function img(n,i,len){var k=/黑/.test(n)?"black":/金/.test(n)?"gold":/銀/.test(n)?"silver":i===0?"member":i===len-1?"gold":"silver";return "/card/"+k+".jpg"}
+function render(d){
+ var h="";
+ h+="<h2>加入會員</h2><div class=box><ul><li>加入水沐燒肉 LINE 官方帳號，點選單「加入會員」填手機號碼即可。</li>"+(d.jg?"<li>入會即送 <b>"+e(d.jg)+"</b>，"+d.jgd+" 天內來店使用。</li>":"")+"<li>結帳時報手機號碼就能集點。</li></ul></div>";
+ h+="<h2>集點方式</h2><div class=box><ul><li>每消費 <b>"+money(d.rate)+"</b> 累積 <b>1 點</b>（銀卡以上依等級加倍，見下方）。</li><li>點數不足 1 點的零頭不累計。</li>"+(d.exp?"<li>點數有效期限為<b>最後一次集點後 "+d.exp+" 個月</b>，期間內只要再消費集點，全部點數就自動延長。</li><li>到期前 "+d.rem+" 天會用 LINE 通知你。</li>":"<li>點數沒有使用期限。</li>")+"</ul></div>";
+ h+="<h2>點數兌換</h2><div class=box><table>"+d.rw.map(function(r){return "<tr><td>"+e(r.n)+(r.c?"<br><small>"+e(r.c)+"</small>":"")+"</td><td class=p>"+r.p+" 點</td></tr>"}).join("")+"</table><small>在 LINE 點「票券與獎勵」選擇要兌換的品項，出示給店員核銷。</small></div>";
+ h+="<h2>會員等級</h2><div class=box style='font-size:14px'>依<b>最近 "+d.tm+" 個月</b>累計消費自動升等，升等後維持 <b>"+d.tv+" 個月</b>；期間內再達到門檻就自動延長，到期時依最近消費重新計算。</div>";
+ d.tiers.forEach(function(t,i){
+  h+="<div class=tier><img src='"+img(t.n,i,d.tiers.length)+"' alt=''><div><b>"+e(t.n)+(i===0?"會員":"")+"</b><div class=m>"+(i===0?"加入即享":"近 "+d.tm+" 個月消費滿 <span class=x>"+money(t.min)+"</span>")+"</div><div class=m>集點 <span class=x>"+(t.mul>1?t.mul+" 倍":"每 "+money(d.rate)+" 1 點")+"</span></div>"+(t.g?"<div class=m>升等禮：<span class=x>"+e(t.g)+"</span>（"+t.gd+" 天內使用）</div>":"")+"</div></div>";
+ });
+ if(d.bg)h+="<h2>生日禮</h2><div class=box>生日當月送 <b>"+e(d.bg)+"</b>，當月月底前來店使用。請在會員資料填寫生日。</div>";
+ h+="<h2>注意事項</h2><div class=box><ul><li>點數、票券限本人使用，不可轉讓、不可兌換現金。</li><li>每筆消費限累積一次點數，請於結帳時告知手機號碼。</li><li>票券請在有效期限內使用，逾期失效。</li></ul></div>";
+ document.getElementById("app").innerHTML=h;
+}
+render(FALLBACK);
+fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({api:"rules"})}).then(function(r){return r.json()}).then(function(d){if(d&&d.tiers&&d.rw)render(d)}).catch(function(){});
+</script></body></html>
