@@ -23,22 +23,22 @@ small{color:#9fae9f}ul{padding-left:20px;margin:6px 0}li{margin:4px 0}
 </div>
 <script>
 var API="https://script.google.com/macros/s/AKfycbxSeFXnK5SngasSkOZd-SFlc8laGsjLY0JnfBf4odBJerr5B06UwlSPOdRDj3gKVu2oNQ/exec";
-var FALLBACK={rate:100,rw:[{n:"飲品一杯",p:20,c:"可樂/雪碧/可爾必思/十六茶"},{n:"ASAHI 生啤一杯",p:30,c:"限 18 歲以上"},{n:"鹽昆布牛舌一份",p:100,c:"招牌，兌換後當場出餐"}],
-tiers:[{n:"一般",min:0,mul:1,g:"",gd:30},{n:"銀卡",min:8000,mul:1.2,g:"ASAHI 生啤一杯",gd:30},{n:"金卡",min:20000,mul:1.5,g:"鹽昆布牛舌一份",gd:30},{n:"黑卡",min:50000,mul:2,g:"主廚精選和牛一份",gd:30}],
-tm:12,tv:12,exp:12,rem:30,jg:"豬肉 50g",jgd:30,bg:"經典牛肉"};
+var FALLBACK={rate:100,rw:[{n:"飲品一杯",p:20,c:"可樂/雪碧/可爾必思/十六茶"},{n:"ASAHI 生啤一杯",p:30,c:"限 18 歲以上"},{n:"鹽昆布牛舌一份",p:100,c:"招牌，兌換後當場出餐"},{n:"和牛拼盤",p:300,c:"高點數大獎，限內用；建議前一天告知店家備料"}],
+tiers:[{n:"一般",min:0,mul:1,g:"",gd:30,bg:"生日肉花擺盤+生啤升級 1L"},{n:"銀卡",min:8000,mul:1.2,g:"ASAHI 生啤一杯",gd:30,bg:"生日肉花擺盤+生啤升級 1L"},{n:"金卡",min:20000,mul:1.5,g:"鹽昆布牛舌一份",gd:30,bg:"經典牛肉+生日肉花擺盤"},{n:"黑卡",min:50000,mul:2,g:"主廚精選和牛一份",gd:30,bg:"主廚精選和牛+生日肉花擺盤"}],
+tm:12,tv:12,exp:12,rem:30,jg:"豬肉 50g",jgd:30,bg:"生日肉花擺盤+生啤升級 1L",br:"限 2 位成人(含)以上同桌用餐使用;生啤限 18 歲以上",off:{txt:"週一至週四全天",mul:2,mode:"+"}};
 function e(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function money(n){return "$"+Number(n).toLocaleString()}
 function img(n,i,len){var k=/黑/.test(n)?"black":/金/.test(n)?"gold":/銀/.test(n)?"silver":i===0?"member":i===len-1?"gold":"silver";return "/card/"+k+".jpg"}
 function render(d){
  var h="";
  h+="<h2>加入會員</h2><div class=box><ul><li>加入水沐燒肉 LINE 官方帳號，點選單「加入會員」填手機號碼即可。</li>"+(d.jg?"<li>入會即送 <b>"+e(d.jg)+"</b>，"+d.jgd+" 天內來店使用。</li>":"")+"<li>結帳時報手機號碼就能集點。</li></ul></div>";
- h+="<h2>集點方式</h2><div class=box><ul><li>每消費 <b>"+money(d.rate)+"</b> 累積 <b>1 點</b>（銀卡以上依等級加倍，見下方）。</li><li>點數不足 1 點的零頭不累計。</li>"+(d.exp?"<li>點數有效期限為<b>最後一次集點後 "+d.exp+" 個月</b>，期間內只要再消費集點，全部點數就自動延長。</li><li>到期前 "+d.rem+" 天會用 LINE 通知你。</li>":"<li>點數沒有使用期限。</li>")+"</ul></div>";
+ h+="<h2>集點方式</h2><div class=box><ul><li>每消費 <b>"+money(d.rate)+"</b> 累積 <b>1 點</b>（銀卡以上依等級加倍，見下方）。</li>"+(d.off?"<li><b>離峰加倍</b>：<b>"+e(d.off.txt)+"</b>入座，集點 <b>"+d.off.mul+" 倍</b>"+(d.off.mode==="+"?"（銀卡以上再加等級倍率，例：金卡 1.5 倍 + 離峰多 "+(d.off.mul-1)+" 倍 = "+(1.5+d.off.mul-1)+" 倍）":d.off.mode==="x"?"（與等級倍率相乘）":"（與等級倍率取較高者）")+"。</li>":"")+"<li>點數不足 1 點的零頭不累計。</li>"+(d.exp?"<li>點數有效期限為<b>最後一次集點後 "+d.exp+" 個月</b>，期間內只要再消費集點，全部點數就自動延長。</li><li>到期前 "+d.rem+" 天會用 LINE 通知你。</li>":"<li>點數沒有使用期限。</li>")+"</ul></div>";
  h+="<h2>點數兌換</h2><div class=box><table>"+d.rw.map(function(r){return "<tr><td>"+e(r.n)+(r.c?"<br><small>"+e(r.c)+"</small>":"")+"</td><td class=p>"+r.p+" 點</td></tr>"}).join("")+"</table><small>在 LINE 點「票券與獎勵」選擇要兌換的品項，出示給店員核銷。</small></div>";
  h+="<h2>會員等級</h2><div class=box style='font-size:14px'>依<b>最近 "+d.tm+" 個月</b>累計消費自動升等，升等後維持 <b>"+d.tv+" 個月</b>；期間內再達到門檻就自動延長，到期時依最近消費重新計算。</div>";
  d.tiers.forEach(function(t,i){
-  h+="<div class=tier><img src='"+img(t.n,i,d.tiers.length)+"' alt=''><div><b>"+e(t.n)+(i===0?"會員":"")+"</b><div class=m>"+(i===0?"加入即享":"近 "+d.tm+" 個月消費滿 <span class=x>"+money(t.min)+"</span>")+"</div><div class=m>集點 <span class=x>"+(t.mul>1?t.mul+" 倍":"每 "+money(d.rate)+" 1 點")+"</span></div>"+(t.g?"<div class=m>升等禮：<span class=x>"+e(t.g)+"</span>（"+t.gd+" 天內使用）</div>":"")+"</div></div>";
+  h+="<div class=tier><img src='"+img(t.n,i,d.tiers.length)+"' alt=''><div><b>"+e(t.n)+(i===0?"會員":"")+"</b><div class=m>"+(i===0?"加入即享":"近 "+d.tm+" 個月消費滿 <span class=x>"+money(t.min)+"</span>")+"</div><div class=m>集點 <span class=x>"+(t.mul>1?t.mul+" 倍":"每 "+money(d.rate)+" 1 點")+"</span></div>"+(t.g?"<div class=m>升等禮：<span class=x>"+e(t.g)+"</span>（"+t.gd+" 天內使用）</div>":"")+((t.bg||d.bg)?"<div class=m>生日禮：<span class=x>"+e(t.bg||d.bg)+"</span></div>":"")+"</div></div>";
  });
- if(d.bg)h+="<h2>生日禮</h2><div class=box>生日當月送 <b>"+e(d.bg)+"</b>，當月月底前來店使用。請在會員資料填寫生日。</div>";
+ var bgs=d.tiers.filter(function(t){return t.bg||d.bg});if(bgs.length)h+="<h2>生日禮</h2><div class=box>生日當月依會員等級送生日禮，當月月底前來店使用：<table>"+bgs.map(function(t,i){return "<tr><td>"+e(t.n)+(t.n==="一般"?"會員":"")+"</td><td class=p>"+e(t.bg||d.bg)+"</td></tr>"}).join("")+"</table>"+(d.br?"<small>"+e(d.br)+"。</small><br>":"")+"<small>請在會員資料填寫生日。</small></div>";
  h+="<h2>注意事項</h2><div class=box><ul><li>點數、票券限本人使用，不可轉讓、不可兌換現金。</li><li>每筆消費限累積一次點數，請於結帳時告知手機號碼。</li><li>票券請在有效期限內使用，逾期失效。</li></ul></div>";
  document.getElementById("app").innerHTML=h;
 }
