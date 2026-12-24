@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<title>水沐員工打卡</title>
+<meta name="theme-color" content="#7d1522">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="水沐打卡"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171211);--ink:light-dark(#241614,#f6ece9);--mut:light-dark(#6d5a56,#b9a5a0);--line:light-dark(#dfd3d0,#43332f);--soft:light-dark(#f7efed,#241b19);--red:light-dark(#7d1522,#5e0f1a);--hot:light-dark(#c8301c,#ff7a5f);--on:light-dark(#0f6b57,#5fd3b5);--rest:light-dark(#9a5b00,#f0b352);--l:env(safe-area-inset-left,0px);--rr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button:active{background:var(--soft)}
+button.main{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+button.main:active{filter:brightness(1.15)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+input,select{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+[hidden]{display:none!important}
+.wrap{max-width:1160px;margin:auto;padding-left:max(16px,3vw,var(--l));padding-right:max(16px,3vw,var(--rr))}
+.num{font-variant-numeric:tabular-nums}.mut{color:var(--mut)}.bad{color:var(--hot);font-weight:500}
+header{background:var(--red);color:#fff;padding-top:max(20px,calc(env(safe-area-inset-top,0px) + 12px))}
+header .wrap{display:grid;gap:4px}
+h1{font-size:18px;font-weight:700;margin:0}
+#clock{font-size:clamp(64px,15vw,136px);font-weight:900;line-height:1;letter-spacing:-.02em}
+#date{font-size:18px}
+#sync{font-size:14px;opacity:.9}
+#sync.off{opacity:1;font-weight:700;background:#fff;color:var(--red);border-radius:8px;padding:4px 12px;justify-self:start}
+nav{display:flex;gap:4px;margin-top:12px}
+nav button{background:none;border:0;border-radius:8px 8px 0 0;color:#fff}
+nav button:active{background:#ffffff26}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:700}
+header.small #clock{font-size:32px}header.small #date{display:none}header:has(nav[hidden]){padding-bottom:16px}
+#msg{margin:16px 0 0;padding:12px 16px;border-radius:8px;background:var(--soft)}
+section{padding:20px 0 calc(56px + env(safe-area-inset-bottom,0px))}h2{font-size:22px;margin:0 0 12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.tiles button{text-align:left;padding:16px;min-height:112px;display:grid;align-content:space-between}
+.tiles b{font-size:26px;line-height:1.2;display:block}
+.st{font-weight:500}.st.on{color:var(--on)}.st.rest{color:var(--rest)}.st.off{color:var(--mut)}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+dialog{border:0;border-radius:14px;padding:0;width:min(560px,calc(100vw - 24px));max-height:92vh;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#1a0a0899}
+dialog form,.box{padding:20px;display:grid;gap:14px}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:10px}.keys button{min-height:84px;font-size:22px;font-weight:700}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.pad button{min-height:64px;font-size:26px;font-weight:700}
+.dots{display:flex;gap:16px;justify-content:center}.dots i{width:20px;height:20px;border:2px solid var(--ink);border-radius:50%}.dots i.on{background:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.done{text-align:center;padding:36px 20px}.done .num{font-size:64px;font-weight:900;line-height:1.1;color:var(--on)}.done .wait{color:var(--rest)}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}label input,label select{font-size:16px;color:var(--ink)}
+#v-pair{max-width:460px;margin:auto}#v-pair ol{padding-left:1.4em;margin:0 0 20px}#v-pair li{margin:6px 0}
+#v-pair .dots{margin:18px 0 6px;gap:12px}#v-pair .dots i{width:34px;height:44px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-size:24px;font-weight:700}#v-pair .dots i.on{background:var(--soft)}
+@media(max-width:560px){.tiles{grid-template-columns:1fr 1fr}}
+@media(max-height:700px){.pad button{min-height:54px}dialog form,.box{padding:16px;gap:10px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<header id="top"><div class="wrap"><h1>水沐燒肉 員工打卡</h1><div id="clock" class="num">--:--</div><div id="date">&nbsp;</div><div id="sync" role="status">連線中…</div><nav id="nav" role="tablist" hidden></nav></div></header>
+<main class="wrap"><p id="msg" hidden role="status"></p>
+<section id="v-pair" hidden></section>
+<section id="v-punch" hidden><h2>點自己的名字打卡</h2><div id="tiles" class="tiles"></div></section>
+<section id="v-log" hidden></section>
+</main>
+<dialog id="dlg"></dialog>
+<script>
+'use strict';
+const API='https://script.google.com/macros/s/AKfycbyku9Bgn9fKEhRRpLEs07OrM5Y47GPC9IquclMZ7oUQhUOwu6BPElfHAXoItVh8GNiDNg/exec';
+/* 時間一律以台北時間計，凌晨 5 點前算前一天 */
+const H=36e5,KN={in:'上班',bout:'空班開始',bin:'空班結束',out:'下班'};
+const tw=t=>new Date(t+8*H).toISOString(),dayOf=t=>tw(t-5*H).slice(0,10),hm=t=>tw(t).slice(11,16);
+const addD=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*24*H).toISOString().slice(0,10);
+const ts=(d,s)=>Date.parse((s<'05:00'?addD(d,1):d)+'T'+s+':00+08:00');
+const WD='日一二三四五六',dl=d=>+d.slice(5,7)+'/'+ +d.slice(8)+'（'+WD[new Date(d+'T00:00:00Z').getUTCDay()]+'）';
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
+const rid=()=>hex(crypto.getRandomValues(new Uint8Array(10)));
+const LS={get(k,d){try{const v=JSON.parse(localStorage.getItem('clk_'+k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem('clk_'+k,JSON.stringify(v));return true}catch(e){return false}}};
+let DEV=LS.get('dev',null),S=LS.get('state',{staff:[],p:[],d:''}),Q=LS.get('q',[]),offset=0,online=null,at=0,tab='punch',idle,busy=false;
+const now=()=>Date.now()+offset,today=()=>dayOf(now());
+const st=e=>S.staff.find(x=>x.id===e)||{id:e,name:e},nm=e=>st(e).name;
+const say=(t,bad)=>{$('msg').hidden=!t;$('msg').textContent=t||'';$('msg').className=bad?'bad':''};
+
+/* 時鐘 */
+let day0=today();
+function tick(){const t=now(),s=tw(t);$('clock').textContent=s.slice(11,19);$('date').textContent=+s.slice(0,4)+' 年 '+dl(s.slice(0,10));
+  if(today()!==day0&&!$('dlg').open){day0=today();if(online)location.reload();else draw()}}
+
+/* 連線 */
+async function call(a,body,ms){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||20000);
+  try{
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({a,...(DEV||{}),...body}),signal:c.signal,cache:'no-store',credentials:'omit'});
+    if(!r.ok)throw 0;const j=await r.json();
+    online=true;if(j.code==='device'&&DEV)unpaired(j.err);return j;
+  }catch(e){online=false;throw {net:1}}finally{clearTimeout(t);status()}
+}
+function status(){
+  const e=$('sync');if(!DEV){e.textContent='';e.className='';return}
+  const w=Q.length?`${Q.length} 筆打卡等待送出`:'';
+  e.className=online===false?'off':'';
+  e.textContent=online===null?'連線中…':online?(w||'已連線，時間已校正'):'沒有連上網路，打卡會先存在這台平板'+(w?'（'+w+'）':'');
+}
+async function refresh(){
+  if(!DEV||busy)return;busy=true;
+  try{const a=Date.now(),r=await call('state'),b=Date.now();
+    if(r.ok){const o=r.now-(a+b)/2;offset=Math.abs(o)<3000?0:o;S={staff:r.staff,p:r.p,d:r.d,miss:r.miss||{}};LS.set('state',S);at=Date.now();draw()}
+  }catch(e){}finally{busy=false}
+  if(online)flush();
+}
+/* 斷網時先存在平板，連上後補送。每筆有自己的編號，重送不會重複 */
+let sending=false;
+async function flush(){
+  if(sending||!DEV)return;sending=true;
+  try{for(const q of [...Q]){const r=await call('punch',{...q,off:1});if(!r.ok)continue;
+    Q=Q.filter(x=>x.pid!==q.pid);LS.set('q',Q);if(!r.ask&&!S.p.some(x=>x.i===q.pid))S.p.push({i:q.pid,e:q.e,k:q.k,t:q.t});status()}}catch(e){}
+  sending=false;draw();
+}
+const punches=e=>[...S.p.filter(p=>p.e===e&&dayOf(p.t)===today()),...Q.filter(q=>q.e===e&&dayOf(q.t)===today()&&!S.p.some(p=>p.i===q.pid))].sort((a,b)=>a.t-b.t);
+const last=e=>{const l=punches(e);return l[l.length-1]};
+const nextK=e=>{const x=last(e);return !x?'in':x.k==='in'?(hm(now())<'17:00'?'bout':'out'):x.k==='bout'?'bin':x.k==='bin'?'out':'in'};
+
+/* 視窗 */
+const open_=h=>{$('dlg').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()},shut=()=>{clearTimeout(shut.t);if($('dlg').open)$('dlg').close()};
+const later=ms=>{clearTimeout(shut.t);shut.t=setTimeout(shut,ms)};
+$('dlg').addEventListener('click',e=>{if(e.target===$('dlg')||e.target.closest('[data-x]'))shut()});
+$('dlg').addEventListener('close',()=>{if($('dlg').open)return;clearTimeout(shut.t);$('dlg').innerHTML='';pad.key=null});
+const okBox=(h,p,big,wait)=>{open_(`<div class="done" role="status" data-x><h2>${esc(h)}</h2>${big?`<div class="num${wait?' wait':''}">${esc(big)}</div>`:''}<p>${esc(p)}</p></div>`);later(wait?4500:2500)};
+
+/* PIN：平板只送加密後的值，不存也不送號碼 */
+const hash=async(pin,salt)=>{const te=new TextEncoder(),k=await crypto.subtle.importKey('raw',te.encode(pin),'PBKDF2',false,['deriveBits']);
+  return hex(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:te.encode(salt),iterations:150000},k,256)))};
+/* 數字鍵盤。done 回傳文字＝錯誤訊息 */
+function pad(root,n,done,cells){
+  let v='',b=false;const dots=root.querySelector('.dots'),err=root.querySelector('[role=alert]');
+  const draw=()=>{dots.innerHTML=Array.from({length:n},(_,i)=>`<i class="${i<v.length?'on':''}">${cells&&i<v.length?v[i]:''}</i>`).join('');dots.setAttribute('aria-label','已輸入 '+v.length+' 位')};draw();
+  const add=async x=>{if(b)return;if(root.closest('dialog'))later(45000);v=x==='刪除'?v.slice(0,-1):(v+x).slice(0,n);err.textContent='';draw();if(v.length<n)return;
+    b=true;let m;const w=setTimeout(()=>{if(root.isConnected){err.className='mut';err.textContent='處理中…'}},350);try{m=await done(v)}catch(e){m=e&&e.net?'沒有連上網路，請稍後再試。':'這台平板的瀏覽器太舊，請更新 iPadOS。'}
+    clearTimeout(w);b=false;if(root.isConnected){err.className='bad';err.textContent=m||'';if(m){v='';draw()}}};
+  root.querySelectorAll('[data-n]').forEach(k=>k.onclick=()=>add(k.dataset.n));
+  pad.key=k=>{if(!root.isConnected)return;if(/^[0-9]$/.test(k))add(k);else if(k==='Backspace')add('刪除')};
+}
+const padHtml=`<div class="pad">${[1,2,3,4,5,6,7,8,9,'',0,'刪除'].map(n=>n===''?'<span></span>':`<button data-n="${n}">${n}</button>`).join('')}</div>`;
+document.addEventListener('keydown',e=>{if(pad.key&&!/^(INPUT|SELECT)$/.test(e.target.tagName))pad.key(e.key)});
+function pinBox(title,note,done,err){
+  open_(`<div class="box"><div class="row"><h2 style="margin:0">${esc(title)}</h2><button data-x>取消</button></div><p style="margin:0" class="mut">${esc(note)}</p>
+  <div class="dots" role="status"></div><p class="bad" role="alert" style="margin:0;text-align:center;min-height:1.6em">${esc(err||'')}</p>${padHtml}</div>`);
+  later(45000);pad($('dlg').firstElementChild,4,done);
+}
+function newPin(e,old,then,title,err){
+  title=title||nm(e)+' 設定新 PIN';
+  pinBox(title,'輸入 4 位數字，不要讓別人看到。',async p=>{
+    if(/^(\d)\1{3}$/.test(p)||p==='1234')return '這組太好猜，請換一組。';
+    pinBox(title,'再輸入一次確認。',async q=>{
+      if(q!==p)return newPin(e,old,then,title,'兩次不一樣，請重新設定。');
+      const salt=rid(),nh=await hash(p,salt),r=await call('setpin',{e,by:old?'self':'first',h:old||'',salt,nh});
+      if(!r.ok){if(r.code==='taken')refresh();return r.err}
+      const s=st(e);s.pin=1;s.salt=salt;LS.set('state',S);then({e,h:nh,ok:true})})},err);
+}
+/* 點名字 → 輸入 PIN → 做事。PIN 送出檢查的同時就先開下一個畫面，不用等 */
+const NOTE='輸入 PIN 打卡。忘記了請找老闆重設。';
+function enter(e,go=punchBox,note=NOTE,err=''){
+  say('');const s=st(e);
+  if(!s.pin){if(online===false)return say('沒有連上網路，暫時不能設定 PIN。',1);return newPin(e,'',go,nm(e)+' 第一次使用，請設定 PIN')}
+  pinBox(nm(e),note,async p=>{
+    const A={e,h:await hash(p,s.salt),ok:null};
+    call('check',{e,h:A.h}).then(r=>{if(r.ok)A.ok=true;else if(r.code!=='busy')back(A,r,go,note)},()=>{A.net=true});
+    go(A)},err);
+}
+/* PIN 不對：回到輸入 PIN */
+function back(A,r,go,note){
+  A.dead=true;if(!$('dlg').open||$('dlg').dataset.who!==A.e)return;
+  if(r.code==='nopin'){shut();say(r.err,1);refresh();return}
+  if(r.code==='pin'||r.code==='locked')enter(A.e,go,note,r.err);else{shut();say(r.err||'沒有成功，請再試一次。',1)}
+}
+/* 打卡 */
+function punchBox(A){
+  const e=A.e,l=punches(e),nx=nextK(e),pid=rid(),ms=(S.miss||{})[e];$('dlg').dataset.who=e;
+  open_(`<div class="box"><div class="row"><h2 style="margin:0;font-size:28px">${esc(nm(e))}</h2><button data-x>取消</button></div>
+  <div>${l.length?'今天：'+l.map(p=>`${KN[p.k]} <b class="num">${hm(p.t)}</b>`).join('、'):'今天還沒打卡'}</div>
+  <div class="keys">${Object.keys(KN).map(k=>`<button data-k="${k}" class="${k===nx?'main':''}">${KN[k]}</button>`).join('')}</div>
+  <p id="perr" class="bad" role="alert" style="margin:0" hidden></p>${ms?`<div class="card" style="margin:0"><span class="bad">${dl(ms.d)} 沒有打「${KN[ms.k]}」</span><button id="askmiss">補打卡</button></div>`:''}<div class="two"><button id="askfix">申請補打卡</button><button id="chpin">修改 PIN</button></div></div>`);
+  later(45000);const err=m=>{$('perr').hidden=false;$('perr').textContent=m};
+  $('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{
+    const k=b.dataset.k,x=last(e),t=Math.round(now());
+    if(x&&x.k===k&&t-x.t<6e5)return err(`${hm(x.t)} 已經打過「${KN[k]}」了。`);
+    clearTimeout(shut.t);$('dlg').querySelectorAll('button').forEach(y=>y.disabled=true);b.textContent='記錄中…';
+    const keep=()=>{Q.push({e,h:A.h,k,t,pid});const ok=LS.set('q',Q);status();draw();ok?okBox(nm(e)+' '+KN[k],'先存在這台平板，連上網路會自動送出。',hm(t),1):okBox('沒有記錄成功','網路和平板儲存都失敗，請用紙筆記下時間並告訴老闆。')};
+    if(A.net&&online===false)return keep();
+    try{
+      const r=await call('punch',{e,h:A.h,k,t,pid},12000);
+      if(r.ok){S.p.push({i:pid,e,k,t:r.t||t});LS.set('state',S);draw();okBox(nm(e)+' '+KN[k],'已記錄',hm(r.t||t));setTimeout(refresh,3000);return}
+      if(r.code==='busy')return keep();
+      if(A.dead)return;
+      if(/^(pin|locked|nopin|staff|device)$/.test(r.code||''))return back(A,r,punchBox,NOTE);
+      $('dlg').querySelectorAll('button').forEach(y=>y.disabled=false);b.textContent=KN[k];err(r.err||'沒有記錄成功，請再按一次。');later(45000);
+    }catch(z){keep()}
+  });
+  $('chpin').onclick=()=>newPin(e,A.h,()=>okBox('PIN 已修改','下次打卡請用新的 PIN。'));
+  $('askfix').onclick=()=>askBox(A,nx,today());if(ms)$('askmiss').onclick=()=>askBox(A,ms.k,ms.d);
+}
+function askBox(A,k,d0){
+  const id=rid();clearTimeout(shut.t);
+  open_(`<form id="ef" novalidate><h2 style="margin:0">${esc(nm(A.e))} 補打卡申請</h2><div class="two"><label>日期<input type="date" id="ed" value="${d0}" max="${today()}"></label><label>時間<input type="time" id="et"></label></div>
+  <label>動作<select id="ek">${Object.keys(KN).map(x=>`<option value="${x}" ${x===k?'selected':''}>${KN[x]}</option>`).join('')}</select></label>
+  <label>原因（必填）<input id="ew" maxlength="100" autocomplete="off"></label><p class="mut" style="margin:0;font-size:14px">凌晨 5 點前的時間算前一天的班。</p>
+  <p id="ee" class="bad" role="alert" hidden style="margin:0"></p><div class="row"><button type="button" data-x>取消</button><button class="main">送出申請</button></div></form>`);
+  $('ef').onsubmit=async ev=>{ev.preventDefault();const er=m=>{$('ee').hidden=false;$('ee').textContent=m},d=$('ed').value,h=$('et').value,why=$('ew').value.trim(),b=$('ef').querySelector('.main');
+    if(!d||!h)return er('請填日期和時間。');const t=ts(d,h);if(!why)return er('請填原因。');if(t>now())return er('時間還沒到，請確認日期與時間。');
+    b.disabled=true;b.textContent='送出中…';
+    try{const r=await call('ask',{e:A.e,h:A.h,k:$('ek').value,t,why,id});if(r.ok){if(S.miss&&S.miss[A.e]&&S.miss[A.e].d===d)delete S.miss[A.e];return okBox('已送出','老闆核准後才會計入工時。')}er(r.err)}catch(z){er('沒有連上網路，還沒送出，請稍後再試。')}
+    if(b.isConnected){b.disabled=false;b.textContent='送出申請'}};
+}
+/* 員工看自己的修改紀錄 */
+const wd=s=>s?dl(s.slice(0,10)):'';
+async function myLog(A){
+  const e=A.e;$('dlg').dataset.who=e;const head=`<div class="row"><h2 style="margin:0">${esc(nm(e))} 的修改紀錄</h2><button data-x class="main">看完了</button></div>`;
+  open_(`<div class="box">${head}<p>讀取中…</p></div>`);later(6e4);
+  let r;try{r=await call('log',{e,h:A.h})}catch(z){r={err:'沒有連上網路，請稍後再試。'}}
+  if(A.dead||!$('dlg').open||$('dlg').dataset.who!==e)return;
+  if(/^(pin|locked|nopin)$/.test(r.code||''))return back(A,r,myLog,LOGN);
+  const op={核准補打卡:'核准補打卡',新增:'老闆新增',修改:'老闆修改',刪除:'老闆刪除',不核准:'補打卡沒有核准'};
+  open_(`<div class="box">${head}<div>${r.err?`<p class="bad">${esc(r.err)}</p>`:(r.wait.map(x=>`<div class="card"><div><b>${esc(wd(x.d))}　補打卡申請</b><div class="num">${esc(x.k)} ${esc(x.t.slice(11,16))}</div><div>原因：${esc(x.why)}</div></div><span class="st rest">等老闆核准</span></div>`).join('')
+   +r.fix.map(x=>`<div class="card"><div><b>${esc(wd(x.d))}　${esc(op[x.op]||x.op)}</b><div class="num">${x.ok?esc(x.ok+' '+x.ot.slice(11,16)):''}${x.ok&&x.op==='修改'?' → ':''}${x.op!=='刪除'&&x.k?esc(x.k+' '+x.t.slice(11,16)):''}</div>${x.why?`<div>原因：${esc(x.why)}</div>`:''}</div><span class="mut num">${esc(wd(x.at))} ${esc(x.at.slice(11,16))}</span></div>`).join('')||'<p>你的打卡沒有任何修改。</p>')}</div></div>`);later(6e4);
+}
+const LOGN='輸入 PIN 看自己的修改紀錄。忘記了請找老闆重設。';
+
+/* 登記平板 */
+function unpaired(m){DEV=null;LS.set('dev',null);shut();draw();say(m||'',1)}
+function drawPair(){
+  const v=$('v-pair');if(v.dataset.on)return;v.dataset.on='1';
+  const ios=/iP(ad|hone)|Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1,home=navigator.standalone||matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches;
+  v.innerHTML=`<h2>登記這台平板</h2>${ios&&!home?`<p class="bad" style="margin-top:0">請先把這個網頁加到主畫面，再從主畫面的圖示打開來登記。</p><ol><li>點 Safari 上方的「分享」按鈕（方框加向上箭頭）</li><li>選「加入主畫面」，按「加入」</li><li>回到主畫面，點「水沐打卡」</li></ol><p class="mut">在這裡登記也能用，但從主畫面打開時要再登記一次。</p>`:''}
+  <p style="margin:0">老闆打開營運報表的「人事 › 出勤」，按「登記新平板」，把 6 位數字輸入在這裡。</p>
+  <div class="dots" role="status"></div><p class="bad" role="alert" style="margin:0 0 8px;text-align:center;min-height:1.6em"></p>${padHtml}`;
+  pad(v,6,async c=>{const r=await call('pair',{code:c,name:'店內平板'});if(!r.ok)return r.err;
+    DEV={dev:r.dev,key:r.key};if(!LS.set('dev',DEV))say('這台平板不能儲存資料，關掉後要重新登記。請關閉「私密瀏覽」。',1);else say('');
+    delete v.dataset.on;v.innerHTML='';pad.key=null;online=null;draw();refresh()},true);
+}
+/* 畫面 */
+function draw(){
+  const p=!DEV;$('v-pair').hidden=!p;$('nav').hidden=p;
+  $('top').className=!p&&tab==='punch'?'':'small';status();
+  for(const k of['punch','log'])$('v-'+k).hidden=p||k!==tab;
+  if(p)return drawPair();
+  $('nav').innerHTML=[['punch','打卡'],['log','修改紀錄']].map(([k,n])=>`<button role="tab" data-t="${k}" aria-selected="${k===tab}">${n}</button>`).join('');
+  if(tab==='punch')$('tiles').innerHTML=S.staff.map(s=>{const x=last(s.id),[c,t]=!x?['off','未上班']:x.k==='bout'?['rest','空班中，'+hm(x.t)+' 起']:x.k==='out'?['off','已下班 '+hm(x.t)]:['on','上班中，'+hm(x.t)+' 起'];
+    return `<button data-e="${esc(s.id)}"><b>${esc(s.name)}</b><span class="st ${c} num">${t}</span></button>`}).join('')||`<p>${online===null?'讀取中…':'還沒有員工名單，請老闆到營運報表的「人事 › 出勤」新增。'}</p>`;
+  else $('v-log').innerHTML='<h2>點自己的名字，看自己的修改紀錄</h2><div class="tiles">'+S.staff.map(s=>`<button data-mine="${esc(s.id)}"><b>${esc(s.name)}</b><span class="mut">要輸入 PIN</span></button>`).join('')+'</div>';
+}
+document.body.addEventListener('click',ev=>{
+  const b=ev.target.closest('main button,nav button');if(!b)return;const D=b.dataset;
+  if(D.t){tab=D.t;say('');draw();clearTimeout(idle);if(tab==='log')idle=setTimeout(()=>{tab='punch';draw()},6e4)}
+  else if(D.e)enter(D.e);
+  else if(D.mine)enter(D.mine,myLog,LOGN);
+});
+/* 啟動 */
+tick();setInterval(tick,500);draw();refresh();
+setInterval(()=>{if(document.hidden||$('dlg').open)return;if(Q.length||online===false||Date.now()-at>12e4)refresh()},3e4);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-at>2e4)refresh()});
+addEventListener('online',refresh);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
