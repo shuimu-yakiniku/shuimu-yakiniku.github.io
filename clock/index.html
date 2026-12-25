@@ -52,23 +52,113 @@ dialog form,.box{padding:20px;display:grid;gap:14px}
 .dots{display:flex;gap:16px;justify-content:center}.dots i{width:20px;height:20px;border:2px solid var(--ink);border-radius:50%}.dots i.on{background:var(--ink)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
 .done{text-align:center;padding:36px 20px}.done .num{font-size:64px;font-weight:900;line-height:1.1;color:var(--on)}.done .wait{color:var(--rest)}
+.tri{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.tri button{padding-inline:8px}
+.shift{margin:0;font-weight:500}.shift small{display:block;font-size:14px;font-weight:400;color:var(--mut)}
+dialog.wide{width:min(720px,calc(100vw - 24px))}
+.my{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"hd hd" "mo sum" "nt nt" "cal cal" "det det";align-items:center}.my>.row{grid-area:hd}.my .mo{grid-area:mo}.my .sum{grid-area:sum;justify-content:flex-end}.my .nt{grid-area:nt;margin:0}.my .cal{grid-area:cal}.my .det{grid-area:det;align-self:start}
+.mo{display:flex;align-items:center;gap:8px}.mo b{min-width:8.5em;text-align:center;font-size:18px}.mo button{width:48px;padding:0;font-size:22px;line-height:1}
+.sum{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;margin:0}.sum b{font-size:28px;font-weight:900;line-height:1.2;margin-right:6px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.cal>span{text-align:center;font-size:14px;color:var(--mut)}
+.day{display:grid;align-content:start;justify-items:center;gap:1px;min-height:74px;padding:6px 2px;line-height:1.25;border-color:var(--line)}
+.day i{font-style:normal;font-size:14px;color:var(--mut)}.day small{font-size:14px}.day b{font-size:16px}.day.none{border-color:transparent;background:none}
+.day.now{border:2px solid var(--ink)}.day.now i{font-weight:700;color:var(--ink)}.day[aria-pressed=true]{background:var(--soft);outline:2px solid var(--hot);outline-offset:1px}
+.day .hol{color:var(--hot);font-weight:700}.day .ok{color:var(--on)}.day .no{color:var(--hot);font-size:14px}.day .wt{color:var(--rest);font-size:14px}
+.det{border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:6px}.det h3{margin:0;font-size:18px}.det p{margin:0}.det .row{align-items:center}
+.nb{white-space:nowrap}.tag{display:inline-block;font-size:14px;font-weight:500;padding:1px 10px;border-radius:99px;background:var(--soft);margin-left:8px}
 label{display:grid;gap:4px;font-size:14px;color:var(--mut)}label input,label select{font-size:16px;color:var(--ink)}
 #v-pair{max-width:460px;margin:auto}#v-pair ol{padding-left:1.4em;margin:0 0 20px}#v-pair li{margin:6px 0}
 #v-pair .dots{margin:18px 0 6px;gap:12px}#v-pair .dots i{width:34px;height:44px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-size:24px;font-weight:700}#v-pair .dots i.on{background:var(--soft)}
-@media(max-width:560px){.tiles{grid-template-columns:1fr 1fr}}
-@media(max-height:700px){.pad button{min-height:54px}dialog form,.box{padding:16px;gap:10px}}
+@media(min-width:1000px){dialog.wide{width:min(1060px,calc(100vw - 48px))}.my{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);grid-template-areas:"hd hd" "mo sum" "nt nt" "cal det";column-gap:24px}.my .sum{justify-content:flex-start}}
+@media(max-width:560px){.my{grid-template-columns:minmax(0,1fr);grid-template-areas:"hd" "mo" "sum" "nt" "cal" "det"}.my .sum{justify-content:flex-start}.tiles{grid-template-columns:1fr 1fr}.cal{gap:3px}.day{min-height:66px}.day b{font-size:14px}.day small{font-size:13px}.tri button{font-size:15px}}
+@media(max-height:700px){.day{min-height:58px;padding-block:3px}.pad button{min-height:54px}dialog form,.box{padding:16px;gap:10px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <header id="top"><div class="wrap"><h1>水沐燒肉 員工打卡</h1><div id="clock" class="num">--:--</div><div id="date">&nbsp;</div><div id="sync" role="status">連線中…</div><nav id="nav" role="tablist" hidden></nav></div></header>
 <main class="wrap"><p id="msg" hidden role="status"></p>
 <section id="v-pair" hidden></section>
 <section id="v-punch" hidden><h2>點自己的名字打卡</h2><div id="tiles" class="tiles"></div></section>
+<section id="v-mine" hidden></section>
 <section id="v-log" hidden></section>
 </main>
 <dialog id="dlg"></dialog>
 <script>
 'use strict';
-const API='https://script.google.com/macros/s/AKfycbyku9Bgn9fKEhRRpLEs07OrM5Y47GPC9IquclMZ7oUQhUOwu6BPElfHAXoItVh8GNiDNg/exec';
+const API='https://script.google.com/macros/s/AKfycbyku9Bgn9fKEhRRpLEs07OrM5Y47GPC9IquclMZ7oUQhUOwu6BPElfHAXoItVh8GNiDNg/exec',VER=2;
+/* ===== 打卡的計算(人事 > 出勤、薪資試算共用)=====
+   時間是毫秒,一律台北時間;凌晨 5 點前算前一天;工時算到分鐘 */
+var ATK={in:'上班',bout:'空班開始',bin:'空班結束',out:'下班'};
+function atIso(t){return new Date(t+288e5).toISOString()}
+function atHm(t){return atIso(t).slice(11,16)}
+function atDay(t){return atIso(t-18e6).slice(0,10)}
+function atStamp(t){return atIso(t).slice(0,19).replace('T',' ')}
+function atAt(s){var m=String(s||'').match(/^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)(:\d\d)?/);return m?Date.parse(m[1]+'T'+m[2]+(m[3]||':00')+'+08:00'):NaN}
+function atOn(d,h){return Date.parse(d+'T00:00:00+08:00')+Math.round(h*60)*6e4}
+/* 日期 + 時:分 → 毫秒;凌晨 5 點前是隔天 */
+function atMs(d,s){return Date.parse(d+'T'+s+':00+08:00')+(s<'05:00'?864e5:0)}
+function atMin(t){return Math.floor(t/6e4)}
+function atDur(m){m=Math.round(m);var s=m<0?'−':'';m=Math.abs(m);return s+Math.floor(m/60)+':'+('0'+m%60).slice(-2)}
+function atK(n){for(var k in ATK)if(ATK[k]===n)return k;return ''}
+/* 小時,四捨五入到兩位 */
+function atH(m){return Math.round(m/60*100+1e-9)/100}
+
+/* 原始打卡 + 老闆的處理 → 有效打卡。原始資料不動 */
+function atMerge(raw,fix){
+  var m={},o={early:{},ok:{},shut:{},done:{}};
+  raw.forEach(function(p){m[p.i]=p});
+  fix.forEach(function(f){var key=f.e+'|'+f.d;
+    if(f.req)o.done[f.req]=f;
+    if(f.op==='新增'||f.op==='核准補打卡'||f.op==='修改'){if(f.k&&f.t)m[f.pid]={i:f.pid,e:f.e,d:f.d,k:f.k,t:f.t,src:(m[f.pid]||{}).src||'補',ed:f}}
+    else if(f.op==='刪除')delete m[f.pid];
+    else if(f.op==='提早上班照算')o.early[key]=1;
+    else if(f.op==='提早上班不算')o.early[key]=-1;
+    else if(f.op==='確認無誤')o.ok[key]=f;
+    else if(f.op==='取消確認')delete o.ok[key];
+    else if(f.op==='店休')o.shut[f.d]=f});
+  o.by={};Object.keys(m).forEach(function(i){var p=m[i],k=p.e+'|'+p.d;(o.by[k]=o.by[k]||[]).push(p)});
+  Object.keys(o.by).forEach(function(k){o.by[k].sort(function(a,b){return a.t-b.t})});
+  return o}
+
+/* 一個人一天。
+   ps 當天有效打卡;o:{d 日期, segs 班表時段[[11,15],[17,22]](沒排班是 null), live 今天還在進行, now, ft 正職, noot 不算加班, hol 國定假日, early 提早照算, ok 已確認, grace 遲到寬限, all 超過寬限從第 1 分鐘扣}
+   bad = 沒處理完不能結算;soft = 提醒而已 */
+function atCalc(ps,o){
+  var p=[],r={p:p,seg:[],w:0,act:0,early:0,late:0,ded:0,ot1:0,ot2:0,hol:0,bad:[],soft:[],open:null,last:null,sch:0,abs:false};
+  ps.slice().sort(function(a,b){return a.t-b.t}).forEach(function(x){var q=p[p.length-1];
+    /* 同一動作 10 分鐘內按兩次:上班類取最早,下班類取最晚 */
+    if(q&&q.k===x.k&&x.t-q.t<=6e5){if(x.k==='bout'||x.k==='out')p[p.length-1]=x}else p.push(x)});
+  var G=(o.segs||[]).map(function(g){return {a:atMin(atOn(o.d,g[0])),b:atMin(atOn(o.d,g[1])),hit:false}});
+  G.forEach(function(g){r.sch+=g.b-g.a});
+  var open=null,last=null;
+  p.forEach(function(x){
+    if(x.k==='in'||x.k==='bin'){
+      if(open)r.bad.push({k:x.k==='bin'?'bout':'out',lo:open.t,hi:x.t,m:atHm(open.t)+' '+ATK[open.k]+'後漏打「'+(x.k==='bin'?'空班開始':'下班')+'」'});
+      else if(x.k==='bin'&&last!=='bout')r.bad.push({k:'bout',hi:x.t,m:'漏打「空班開始」'});
+      open=x}
+    else if(open){r.seg.push({a:atMin(open.t),b:atMin(x.t)});open=null}
+    else r.bad.push({k:last==='bout'?'bin':'in',hi:x.t,m:'漏打「'+(last==='bout'?'空班結束':'上班')+'」'});
+    last=x.k});
+  r.open=open;r.last=last;
+  if(open){if(o.live)r.seg.push({a:atMin(open.t),b:Math.max(atMin(open.t),atMin(o.now)),run:1});else r.bad.push({k:'out',lo:open.t,m:'漏打「下班」'})}
+  else if(last==='bout'&&!o.live&&!o.ok)r.bad.push({k:'bin',lo:p[p.length-1].t,c:'空班後沒回來',m:'空班後沒有再打卡'});
+  r.seg.forEach(function(s){var g=null;
+    for(var i=0;i<G.length;i++)if(G[i].b>s.a){g=G[i];break}
+    s.p=s.a;
+    if(g&&s.a<g.a){s.e=Math.min(s.b,g.a)-s.a;r.early+=s.e;if(!o.early)s.p=s.a+s.e}
+    else if(g&&!g.hit&&s.a>g.a){s.l=s.a-g.a;r.late+=s.l}
+    G.forEach(function(x){if(s.b>x.a&&s.a<x.b)x.hit=true});
+    r.act+=s.b-s.a;r.w+=s.b-s.p});
+  /* 一段跨過整個空班 = 可能忘了打空班 */
+  if(!o.ok&&!o.live&&r.seg.some(function(s){
+    for(var i=1;i<G.length;i++)if(s.a<=G[i-1].b&&s.b>=G[i].a)return true;
+    return G.length<2&&s.a<=atMin(atOn(o.d,15))&&s.b>=atMin(atOn(o.d,17))}))r.bad.push({k:'bout',c:'沒有休息',m:'中間沒有打空班'});
+  var x=o.noot?0:Math.max(0,r.w-480);r.ot1=Math.min(x,120);r.ot2=x-r.ot1;r.reg=r.w-x;
+  if(o.hol&&r.w>0&&!o.noot)r.hol=o.ft?480:Math.min(r.w,480); /* 月薪出勤就加發一日;時薪照實際時數 */
+  if(o.ft&&!o.noot){var L=0,gr=o.grace||0;r.seg.forEach(function(s){if(s.l>gr)L+=o.all?s.l:s.l-gr});r.lateN=L;r.ded=Math.min(L,Math.max(0,480-r.w))} /* 當天做滿 8 小時就不扣,免得少給薪水 */
+  if(!p.length&&r.sch>0)r.abs=true;
+  if(p.length&&!G.length)r.soft.push({k:'uns',m:'班表沒有排'});
+  if(r.early>=15&&!o.early&&!o.enone)r.soft.push({k:'early',m:'早到 '+r.early+' 分,還沒算進工時'});
+  if(r.w>720)r.soft.push({k:'long',m:'超過 12 小時'});
+  return r}
 /* 時間一律以台北時間計，凌晨 5 點前算前一天 */
 const H=36e5,KN={in:'上班',bout:'空班開始',bin:'空班結束',out:'下班'};
 const tw=t=>new Date(t+8*H).toISOString(),dayOf=t=>tw(t-5*H).slice(0,10),hm=t=>tw(t).slice(11,16);
@@ -83,6 +173,14 @@ let DEV=LS.get('dev',null),S=LS.get('state',{staff:[],p:[],d:''}),Q=LS.get('q',[
 const now=()=>Date.now()+offset,today=()=>dayOf(now());
 const st=e=>S.staff.find(x=>x.id===e)||{id:e,name:e},nm=e=>st(e).name;
 const say=(t,bad)=>{$('msg').hidden=!t;$('msg').textContent=t||'';$('msg').className=bad?'bad':''};
+
+/* 班：[班別, 工時, 時段, 請假]；[] 休假；null 還沒排。時段是 12:00-15:00 17:00-22:00 */
+const segOf=s=>{const m=String(s&&s[2]||'').match(/\d\d:\d\d-\d\d:\d\d/g);return m&&m.map(x=>x.split('-').map(y=>+y.slice(0,2)+y.slice(3)/60))};
+const base=c=>{const m=String(c).match(/^(砍班|調整)\(原(.*)\)$/);return m?m[2]:String(c)};
+const span=s=>String(s[2]).replace(/-/g,'–').replace(/ /g,'、');
+const work=s=>s===null?'還沒排班':!s.length?'休假':s[2]?span(s):/^砍班/.test(s[0])?base(s[0])+'取消，不用上班':s[0]+(s[1]>0?' '+s[1]+' 小時':'');
+const shiftTxt=s=>s&&s[3]?(s[0]?work(s)+'，':'')+'請假（'+s[3]+'）':work(s);
+const mySeg=e=>segOf(st(e).sch);
 
 /* 時鐘 */
 let day0=today();
@@ -107,10 +205,12 @@ function status(){
 async function refresh(){
   if(!DEV||busy)return;busy=true;
   try{const a=Date.now(),r=await call('state'),b=Date.now();
-    if(r.ok){const o=r.now-(a+b)/2;offset=Math.abs(o)<3000?0:o;S={staff:r.staff,p:r.p,d:r.d,miss:r.miss||{}};LS.set('state',S);at=Date.now();draw()}
+    if(r.ok){const o=r.now-(a+b)/2;offset=Math.abs(o)<3000?0:o;S={staff:r.staff,p:r.p,d:r.d,miss:r.miss||{}};LS.set('state',S);at=Date.now();draw();newer(r.ver)}
   }catch(e){}finally{busy=false}
   if(online)flush();
 }
+/* 有新版網頁：沒有人在用、也沒有等待送出的打卡，才重新載入。一小時內只試一次 */
+function newer(v){if(v>VER&&!$('dlg').open&&!Q.length&&Date.now()-LS.get('rl',0)>H&&LS.set('rl',Date.now()))location.reload()}
 /* 斷網時先存在平板，連上後補送。每筆有自己的編號，重送不會重複 */
 let sending=false;
 async function flush(){
@@ -121,10 +221,23 @@ async function flush(){
 }
 const punches=e=>[...S.p.filter(p=>p.e===e&&dayOf(p.t)===today()),...Q.filter(q=>q.e===e&&dayOf(q.t)===today()&&!S.p.some(p=>p.i===q.pid))].sort((a,b)=>a.t-b.t);
 const last=e=>{const l=punches(e);return l[l.length-1]};
-const nextK=e=>{const x=last(e);return !x?'in':x.k==='in'?(hm(now())<'17:00'?'bout':'out'):x.k==='bout'?'bin':x.k==='bin'?'out':'in'};
+/* 接下來最可能按哪一個：看剛才打的卡和今天的班 */
+const nextK=e=>{const x=last(e),g=mySeg(e),t=now();return !x?'in':x.k==='in'?((g?g.length>1&&t<atOn(today(),g[1][0]):t<atOn(today(),17))?'bout':'out'):x.k==='bout'?'bin':x.k==='bin'?'out':'in'};
+/* 按的動作和剛才的打卡或班表對不起來，先提醒，再按一次才送出 */
+function doubt(e,k){
+  const L=(last(e)||{}).k,g=mySeg(e),d=today(),t=now(),ask='漏打的請按「申請補打卡」。';
+  if(k==='in')return L==='bout'?'你在空班中，回來上班請按「空班結束」。':L&&L!=='out'?'你已經在上班中了。':'';
+  if(!L)return '你今天還沒打「上班」。'+ask;
+  if(L==='out')return '你今天已經下班了。';
+  if(k==='bin')return L==='bout'?'':'你還沒打「空班開始」。'+ask;
+  if(L==='bout')return k==='out'?'你還沒打「空班結束」。'+ask:'你已經在空班中了。';
+  if(k==='out'&&L==='in'&&g&&g.length>1&&t<atOn(d,g[1][0]))return `你 ${hm(atOn(d,g[1][0]))} 還有班，去空班請按「空班開始」。`;
+  if(k==='bout'&&g&&g.length===1)return '你今天後面沒有班了，離開請按「下班」。';
+  return '';
+}
 
 /* 視窗 */
-const open_=h=>{$('dlg').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()},shut=()=>{clearTimeout(shut.t);if($('dlg').open)$('dlg').close()};
+const open_=(h,wide)=>{$('dlg').className=wide?'wide':'';$('dlg').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()},shut=()=>{clearTimeout(shut.t);if($('dlg').open)$('dlg').close()};
 const later=ms=>{clearTimeout(shut.t);shut.t=setTimeout(shut,ms)};
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg')||e.target.closest('[data-x]'))shut()});
 $('dlg').addEventListener('close',()=>{if($('dlg').open)return;clearTimeout(shut.t);$('dlg').innerHTML='';pad.key=null});
@@ -178,27 +291,29 @@ function back(A,r,go,note){
 }
 /* 打卡 */
 function punchBox(A){
-  const e=A.e,l=punches(e),nx=nextK(e),pid=rid(),ms=(S.miss||{})[e];$('dlg').dataset.who=e;
+  const e=A.e,l=punches(e),nx=nextK(e),pid=rid(),ms=(S.miss||{})[e],sh=st(e).sch,g=segOf(sh),soon=!(sh&&sh[3])&&!l.length&&g&&atMin(now())<atMin(atOn(today(),g[0][0]))-10;let sure='';$('dlg').dataset.who=e;
   open_(`<div class="box"><div class="row"><h2 style="margin:0;font-size:28px">${esc(nm(e))}</h2><button data-x>取消</button></div>
-  <div>${l.length?'今天：'+l.map(p=>`${KN[p.k]} <b class="num">${hm(p.t)}</b>`).join('、'):'今天還沒打卡'}</div>
+  ${sh===undefined?'':`<p class="shift num">今天的班：${esc(shiftTxt(sh))}${soon?`<small>提早到的時間不算工時，從 ${hm(atOn(today(),g[0][0]))} 開始算。老闆請你提早來的，由老闆在報表核准。</small>`:''}</p>`}<div>${l.length?'今天：'+l.map(p=>`${KN[p.k]} <b class="num">${hm(p.t)}</b>`).join('、'):'今天還沒打卡'}</div>
   <div class="keys">${Object.keys(KN).map(k=>`<button data-k="${k}" class="${k===nx?'main':''}">${KN[k]}</button>`).join('')}</div>
-  <p id="perr" class="bad" role="alert" style="margin:0" hidden></p>${ms?`<div class="card" style="margin:0"><span class="bad">${dl(ms.d)} 沒有打「${KN[ms.k]}」</span><button id="askmiss">補打卡</button></div>`:''}<div class="two"><button id="askfix">申請補打卡</button><button id="chpin">修改 PIN</button></div></div>`);
+  <p id="perr" class="bad" role="alert" style="margin:0" hidden></p>${ms?`<div class="card" style="margin:0"><span class="bad">${dl(ms.d)} 沒有打「${KN[ms.k]}」</span><button id="askmiss">補打卡</button></div>`:''}<div class="tri"><button id="mine">我的班和工時</button><button id="askfix">申請補打卡</button><button id="chpin">修改 PIN</button></div></div>`);
   later(45000);const err=m=>{$('perr').hidden=false;$('perr').textContent=m};
   $('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{
     const k=b.dataset.k,x=last(e),t=Math.round(now());
     if(x&&x.k===k&&t-x.t<6e5)return err(`${hm(x.t)} 已經打過「${KN[k]}」了。`);
+    const w=sure===k?'':doubt(e,k);if(w){sure=k;later(45000);return err(`${w}確定要打「${KN[k]}」就再按一次。`)}
     clearTimeout(shut.t);$('dlg').querySelectorAll('button').forEach(y=>y.disabled=true);b.textContent='記錄中…';
     const keep=()=>{Q.push({e,h:A.h,k,t,pid});const ok=LS.set('q',Q);status();draw();ok?okBox(nm(e)+' '+KN[k],'先存在這台平板，連上網路會自動送出。',hm(t),1):okBox('沒有記錄成功','網路和平板儲存都失敗，請用紙筆記下時間並告訴老闆。')};
     if(A.net&&online===false)return keep();
     try{
       const r=await call('punch',{e,h:A.h,k,t,pid},12000);
-      if(r.ok){S.p.push({i:pid,e,k,t:r.t||t});LS.set('state',S);draw();okBox(nm(e)+' '+KN[k],'已記錄',hm(r.t||t));setTimeout(refresh,3000);return}
+      if(r.ok){S.p.push({i:pid,e,k,t:r.t||t});LS.set('state',S);draw();okBox(nm(e)+' '+KN[k],'已記錄'+(k==='out'?'，今天工時 '+atDur(calcDay(punches(e),st(e).sch,today()).w):''),hm(r.t||t));if(k==='out')later(4000);setTimeout(refresh,3000);return}
       if(r.code==='busy')return keep();
       if(A.dead)return;
       if(/^(pin|locked|nopin|staff|device)$/.test(r.code||''))return back(A,r,punchBox,NOTE);
       $('dlg').querySelectorAll('button').forEach(y=>y.disabled=false);b.textContent=KN[k];err(r.err||'沒有記錄成功，請再按一次。');later(45000);
     }catch(z){keep()}
   });
+  $('mine').onclick=()=>myMine(A);
   $('chpin').onclick=()=>newPin(e,A.h,()=>okBox('PIN 已修改','下次打卡請用新的 PIN。'));
   $('askfix').onclick=()=>askBox(A,nx,today());if(ms)$('askmiss').onclick=()=>askBox(A,ms.k,ms.d);
 }
@@ -213,6 +328,63 @@ function askBox(A,k,d0){
     b.disabled=true;b.textContent='送出中…';
     try{const r=await call('ask',{e:A.e,h:A.h,k:$('ek').value,t,why,id});if(r.ok){if(S.miss&&S.miss[A.e]&&S.miss[A.e].d===d)delete S.miss[A.e];return okBox('已送出','老闆核准後才會計入工時。')}er(r.err)}catch(z){er('沒有連上網路，還沒送出，請稍後再試。')}
     if(b.isConnected){b.disabled=false;b.textContent='送出申請'}};
+}
+/* 我的班和工時：月曆，點日期看當天。工時和報表用同一套算法 */
+const MINE='輸入 PIN 看自己的班表和工時。忘記了請找老闆重設。';
+const calcDay=(p,sch,d,o)=>atCalc(p,{d,segs:segOf(sch),live:d===today(),now:now(),...o});
+const moAdd=(m,n)=>{const x=+m.slice(0,4)*12+ +m.slice(5)-1+n;return Math.floor(x/12)+'-'+String(x%12+1).padStart(2,'0')};
+/* 整理後台給的資料：某天的班 r.shift(d)、某天的打卡和工時 r.day(d) */
+function mineCalc(r,e){
+  const E=atMerge(r.p,r.fix),C={};
+  r.shift=d=>{if(r.sch[d])return r.sch[d];const k=(new Date(d+'T00:00:00Z').getUTCDay()+6)%7;for(let i=0;i<7;i++){const x=r.sch[addD(d,i-k)];if(x&&x[0])return []}return null};
+  r.day=d=>{if(C[d]&&d!==r.d)return C[d];const k=e+'|'+d,s=r.sch[d],c=calcDay(E.by[k]||[],s,d,{live:d===r.d,ft:r.kind==='正職',noot:r.set.noot,hol:!!r.hol[d],early:E.early[k]===1,ok:!!E.ok[k],grace:r.set.grace,all:r.set.all});
+    c.wait=r.wait.filter(x=>x.d===d);c.shut=!!E.shut[d];c.no=!c.p.length&&!!s&&s[1]>0&&!s[3]&&d<r.d&&d>=r.set.start&&!c.shut&&!E.ok[k];c.paid=E.early[k]===1;return C[d]=c};
+  return r;
+}
+async function myMine(A){
+  const e=A.e;$('dlg').dataset.who=e;const wait=t=>open_(`<div class="box"><div class="row"><h2 style="margin:0">${esc(nm(e))}</h2><button data-x class="main">看完了</button></div><p class="${t?'bad':''}" role="status">${esc(t||'讀取中…')}</p></div>`,1);
+  wait();later(6e4);let r;try{r=await call('mine',{e,h:A.h})}catch(z){r={err:'沒有連上網路，請稍後再試。'}}
+  if(A.dead||!$('dlg').open||$('dlg').dataset.who!==e)return;
+  if(/^(pin|locked|nopin)$/.test(r.code||''))return back(A,r,myMine,MINE);
+  later(6e4);if(!r.ok)return wait(r.err||'沒有讀到，請再試一次。');
+  drawMine(A,mineCalc(r,e),r.d.slice(0,7),r.d);
+}
+function drawMine(A,r,m,sel){
+  const t=r.d,m0=t.slice(0,7),n=new Date(Date.UTC(+m.slice(0,4),+m.slice(5),0)).getUTCDate(),k0=(new Date(m+'-01T00:00:00Z').getUTCDay()+6)%7,has=x=>x===m0||(x<m0?x>=r.first&&x>=moAdd(m0,-1):Object.keys(r.sch).some(d=>d.slice(0,7)===x));
+  let w=0,days=0,bad=0,plan=0,cells='';
+  for(let i=1;i<=n;i++){
+    const d=m+'-'+String(i).padStart(2,'0'),s=r.sch[d],f=r.shift(d),c=r.day(d),on=s&&(s[1]>0||s[0]==='公假');let b='',l='';
+    if(on)plan++;if(d<t){w+=c.w;if(c.w>0)days++;if((c.bad.length||c.no)&&!c.wait.length)bad++}
+    if(c.wait.length)b='<b class="wt">審核中</b>';else if(d<=t&&c.bad.length)b='<b class="no">漏打</b>';else if(c.no)b='<b class="no">沒打卡</b>';else if(c.w>0)b=`<b class="ok num">${atDur(c.w)}</b>`;else if(s&&s[3])b='<b class="wt">請假</b>';else if(c.shut)b='<small class="mut">店休</small>';
+    const sh=s?(on?base(s[0]):s[0]?'取消':''):f?'休':d>=t?'未排':'';
+    cells+=`<button class="day${d===t?' now':''}${!s&&!c.p.length&&d<t?' none':''}" data-d="${d}" aria-pressed="${d===sel}"><i class="num${r.hol[d]?' hol':''}">${i}</i><small class="num${s?'':' mut'}">${esc(sh)}</small>${b}</button>`;
+  }
+  const nav=(x,l,a)=>`<button data-m="${x}" aria-label="${a}" ${has(x)?'':'disabled'}>${l}</button>`;
+  open_(`<div class="box my"><div class="row"><h2 style="margin:0">${esc(nm(A.e))}</h2><button data-x class="main">看完了</button></div>
+  <div class="mo">${nav(moAdd(m,-1),'‹','上個月')}<b class="num">${+m.slice(0,4)} 年 ${+m.slice(5)} 月</b>${nav(moAdd(m,1),'›','下個月')}</div>
+  <p class="sum">${m>m0?`<span>排班 <b class="num">${plan}</b>天</span>`:`<span><b class="num">${atDur(w)}</b>工時${m===m0?'（到昨天）':''}</span><span>上班 ${days} 天</span>${bad?`<span class="bad">${bad} 天要補打卡</span>`:''}`}</p>
+  ${t<r.set.start&&m<=m0?`<p class="mut nt">${dl(r.set.start)}以前是試用，不會用來算薪水。</p>`:''}
+  <div class="cal">${[...'一二三四五六日'].map(x=>`<span>${x}</span>`).join('')}${'<span></span>'.repeat(k0)}${cells}</div><div class="det" id="det" aria-live="polite"></div></div>`,1);
+  $('dlg').dataset.who=A.e;
+  const show=d=>{later(6e4);sel=d;$('dlg').querySelectorAll('[data-d]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===d));$('det').innerHTML=detail(r,d);const q=$('askday');if(q)q.onclick=()=>askBox(A,q.dataset.k,d)};
+  $('dlg').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>show(b.dataset.d));
+  $('dlg').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{later(6e4);drawMine(A,r,b.dataset.m,b.dataset.m===m0?t:'')});
+  if(sel)show(sel);else $('det').innerHTML='<p class="mut">點日期看當天的班和打卡。</p>';
+}
+function detail(r,d){
+  const c=r.day(d),s=r.shift(d),p=(t,k)=>`<p class="${k||''}">${t}</p>`,q=c.bad[0],past=d<r.d;let h=`<h3>${dl(d)}${r.hol[d]?`<span class="tag">${esc(r.hol[d])}</span>`:''}</h3>`,ask='';
+  if(s||!past)h+=p('班表：'+(s&&s[2]?esc(base(s[0]))+' ':'')+esc(shiftTxt(s)),'num');
+  if(c.p.length)h+=p('打卡：'+c.p.map((x,i)=>`<span class="nb">${KN[x.k]} <b>${hm(x.t)}</b>${x.ed?'（改過）':''}${i<c.p.length-1?'、':''}</span>`).join('<wbr>'),'num');
+  if(c.w>0)h+=p(`工時：<b>${atDur(c.w)}</b>${c.open&&!past?'（還在上班中）':''}${c.ot1+c.ot2>0?`，其中超過 8 小時 ${atDur(c.ot1+c.ot2)}`:''}`,'num');
+  if(c.early>=10)h+=p(`提早到 ${c.early} 分鐘，${c.paid?'老闆核准，有算工時':'沒有算進工時'}。`,'mut');
+  if(c.late>r.set.grace)h+=p(`遲到 ${c.late} 分鐘。`,'mut');
+  if(c.shut)h+=p('這天店休。','mut');
+  c.wait.forEach(x=>{h+=p(`補打卡「${esc(x.k)} ${esc(x.t)}」等老闆核准。`,'st rest')});
+  if(!c.wait.length){
+    if(q&&d<=r.d){h+=p(esc(q.c==='空班後沒回來'?'空班後沒有再打卡。有回來上班請補打卡，沒有就不用處理。':q.c==='沒有休息'?'中間沒有打空班。有休息請補打卡，沒有就不用處理。':c.bad.map(x=>x.m).join('、')+'。'),'bad');ask=q.k}
+    else if(c.no){h+=p('有排班但沒有打卡。有上班請補打卡，請假或換班不用處理。','bad');ask='in'}
+  }
+  return h+(ask?`<div><button id="askday" data-k="${ask}">申請補打卡</button></div>`:'')+(!c.p.length&&past&&!c.no&&!s?p('沒有排班，也沒有打卡。','mut'):'');
 }
 /* 員工看自己的修改紀錄 */
 const wd=s=>s?dl(s.slice(0,10)):'';
@@ -244,18 +416,19 @@ function drawPair(){
 function draw(){
   const p=!DEV;$('v-pair').hidden=!p;$('nav').hidden=p;
   $('top').className=!p&&tab==='punch'?'':'small';status();
-  for(const k of['punch','log'])$('v-'+k).hidden=p||k!==tab;
+  for(const k of['punch','mine','log'])$('v-'+k).hidden=p||k!==tab;
   if(p)return drawPair();
-  $('nav').innerHTML=[['punch','打卡'],['log','修改紀錄']].map(([k,n])=>`<button role="tab" data-t="${k}" aria-selected="${k===tab}">${n}</button>`).join('');
+  $('nav').innerHTML=[['punch','打卡'],['mine','我的班和工時'],['log','修改紀錄']].map(([k,n])=>`<button role="tab" data-t="${k}" aria-selected="${k===tab}">${n}</button>`).join('');
   if(tab==='punch')$('tiles').innerHTML=S.staff.map(s=>{const x=last(s.id),[c,t]=!x?['off','未上班']:x.k==='bout'?['rest','空班中，'+hm(x.t)+' 起']:x.k==='out'?['off','已下班 '+hm(x.t)]:['on','上班中，'+hm(x.t)+' 起'];
     return `<button data-e="${esc(s.id)}"><b>${esc(s.name)}</b><span class="st ${c} num">${t}</span></button>`}).join('')||`<p>${online===null?'讀取中…':'還沒有員工名單，請老闆到營運報表的「人事 › 出勤」新增。'}</p>`;
-  else $('v-log').innerHTML='<h2>點自己的名字，看自己的修改紀錄</h2><div class="tiles">'+S.staff.map(s=>`<button data-mine="${esc(s.id)}"><b>${esc(s.name)}</b><span class="mut">要輸入 PIN</span></button>`).join('')+'</div>';
+  else $('v-'+tab).innerHTML=`<h2>點自己的名字，看自己的${tab==='mine'?'班表和工時':'修改紀錄'}</h2><div class="tiles">`+S.staff.map(s=>`<button data-${tab}="${esc(s.id)}"><b>${esc(s.name)}</b><span class="mut">要輸入 PIN</span></button>`).join('')+'</div>';
 }
 document.body.addEventListener('click',ev=>{
   const b=ev.target.closest('main button,nav button');if(!b)return;const D=b.dataset;
-  if(D.t){tab=D.t;say('');draw();clearTimeout(idle);if(tab==='log')idle=setTimeout(()=>{tab='punch';draw()},6e4)}
+  if(D.t){tab=D.t;say('');draw();clearTimeout(idle);if(tab!=='punch')idle=setTimeout(()=>{tab='punch';draw()},6e4)}
   else if(D.e)enter(D.e);
-  else if(D.mine)enter(D.mine,myLog,LOGN);
+  else if(D.mine)enter(D.mine,myMine,MINE);
+  else if(D.log)enter(D.log,myLog,LOGN);
 });
 /* 啟動 */
 tick();setInterval(tick,500);draw();refresh();

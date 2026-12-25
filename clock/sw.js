@@ -1,5 +1,5 @@
 /* 斷網時也打得開打卡頁:先抓網路上的新版,4 秒沒回應或斷網就用存在平板的 */
-const V='clk-1';
+const V='clk-2';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(c=>c.addAll(['./','manifest.webmanifest','icon-180.png','icon-192.png'])))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('clk-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
