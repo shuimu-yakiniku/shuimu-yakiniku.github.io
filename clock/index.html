@@ -83,7 +83,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut)}label input,label sel
 <dialog id="dlg"></dialog>
 <script>
 'use strict';
-const API='https://script.google.com/macros/s/AKfycbyku9Bgn9fKEhRRpLEs07OrM5Y47GPC9IquclMZ7oUQhUOwu6BPElfHAXoItVh8GNiDNg/exec',VER=3;
+const API='https://script.google.com/macros/s/AKfycbyku9Bgn9fKEhRRpLEs07OrM5Y47GPC9IquclMZ7oUQhUOwu6BPElfHAXoItVh8GNiDNg/exec',VER=4;
 /* ===== 打卡的計算(人事 > 出勤、薪資試算共用)=====
    時間是毫秒,一律台北時間;凌晨 5 點前算前一天;工時算到分鐘 */
 var ATK={in:'上班',bout:'空班開始',bin:'空班結束',out:'下班'};
@@ -168,11 +168,12 @@ const H=36e5,KN={in:'上班',bout:'空班開始',bin:'空班結束',out:'下班'
 const tw=t=>new Date(t+8*H).toISOString(),dayOf=t=>tw(t-5*H).slice(0,10),hm=t=>tw(t).slice(11,16);
 const addD=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*24*H).toISOString().slice(0,10);
 const ts=(d,s)=>Date.parse((s<'05:00'?addD(d,1):d)+'T'+s+':00+08:00');
-const WD='日一二三四五六',dl=d=>+d.slice(5,7)+'/'+ +d.slice(8)+'（'+WD[new Date(d+'T00:00:00Z').getUTCDay()]+'）';
+const WD='日一二三四五六',md=d=>+d.slice(5,7)+'/'+ +d.slice(8),dl=d=>+d.slice(5,7)+'/'+ +d.slice(8)+'（'+WD[new Date(d+'T00:00:00Z').getUTCDay()]+'）';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const rid=()=>hex(crypto.getRandomValues(new Uint8Array(10)));
-const LS={get(k,d){try{const v=JSON.parse(localStorage.getItem('clk_'+k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem('clk_'+k,JSON.stringify(v));return true}catch(e){return false}}};
+const LS={get(k,d){try{const v=JSON.parse(localStorage.getItem('clk_'+k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem('clk_'+k,JSON.stringify(v));return true}catch(e){return false}},
+  del(k){try{localStorage.removeItem('clk_'+k)}catch(e){}},keys(p){try{return Object.keys(localStorage).filter(k=>k.startsWith('clk_'+p)).map(k=>k.slice(4))}catch(e){return []}}};
 let DEV=LS.get('dev',null),S=LS.get('state',{staff:[],p:[],d:''}),Q=LS.get('q',[]),offset=0,online=null,at=0,tab='punch',idle,busy=false;
 const now=()=>Date.now()+offset,today=()=>dayOf(now());
 const st=e=>S.staff.find(x=>x.id===e)||{id:e,name:e},nm=e=>st(e).name;
@@ -183,8 +184,14 @@ const segOf=s=>{const m=String(s&&s[2]||'').match(/\d\d:\d\d-\d\d:\d\d/g);return
 const base=c=>{const m=String(c).match(/^(砍班|調整)\(原(.*)\)$/);return m?m[2]:String(c)};
 const span=s=>String(s[2]).replace(/-/g,'–').replace(/ /g,'、');
 const work=s=>s===null?'還沒排班':!s.length?'休假':s[2]?span(s):/^砍班/.test(s[0])?base(s[0])+'取消，不用上班':s[0]+(s[1]>0?' '+s[1]+' 小時':'');
-const shiftTxt=s=>s&&s[3]?(s[0]?work(s)+'，':'')+'請假（'+s[3]+'）':work(s);
-const mySeg=e=>segOf(st(e).sch);
+const shiftTxt=s=>s&&s[3]?(s[0]?work(s)+'，':'')+(s[3]===1?'請假':'請假（'+s[3]+'）'):work(s);
+/* 某天的班：同一週有別的班就是休假 []，整週都沒有是還沒排 null */
+const dayIn=(sch,d)=>{if(sch[d])return sch[d];const k=(new Date(d+'T00:00:00Z').getUTCDay()+6)%7;for(let i=0;i<7;i++){const x=sch[addD(d,i-k)];if(x&&x[0])return []}return null};
+/* 全部的人的班平常連線時就先抓好（S.cal），點開不用等。old 是上次看到的，補上假別 */
+const calOf=(e,old)=>{const n=nm(e),o={};for(const d in S.cal.s){const x=S.cal.s[d][n],y=old&&old[d];if(x)o[d]=x[3]===1&&y&&y[3]?[x[0],x[1],x[2],y[3]]:x}return o};
+/* 今天的班。平板睡著過了一天、還沒連上時，用先抓好的班表 */
+const shOf=e=>S.d===today()||!S.cal?st(e).sch:dayIn(calOf(e),today());
+const mySeg=e=>segOf(shOf(e));
 
 /* 時鐘 */
 let day0=today();
@@ -208,8 +215,8 @@ function status(){
 }
 async function refresh(){
   if(!DEV||busy)return;busy=true;
-  try{const a=Date.now(),r=await call('state'),b=Date.now();
-    if(r.ok){const o=r.now-(a+b)/2;offset=Math.abs(o)<3000?0:o;S={staff:r.staff,p:r.p,d:r.d,miss:r.miss||{}};LS.set('state',S);at=Date.now();draw();newer(r.ver)}
+  try{const a=Date.now(),r=await call('state',{cv:S.cv||''}),b=Date.now();
+    if(r.ok){const o=r.now-(a+b)/2;offset=Math.abs(o)<3000?0:o;S={staff:r.staff,p:r.p,d:r.d,miss:r.miss||{},cal:r.cal||S.cal,cv:r.cal?r.cv:S.cv};LS.set('state',S);sweep();at=Date.now();draw();newer(r.ver)}
   }catch(e){}finally{busy=false}
   if(online)flush();
 }
@@ -243,7 +250,8 @@ function doubt(e,k){
 }
 
 /* 視窗 */
-const open_=(h,wide)=>{$('dlg').className=wide?'wide':'';$('dlg').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()},shut=()=>{clearTimeout(shut.t);if($('dlg').open)$('dlg').close()};
+let view=0; /* 每換一個畫面加 1：背景讀完資料時，畫面還是同一個才更新 */
+const open_=(h,wide)=>{view++;$('dlg').className=wide?'wide':'';$('dlg').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()},shut=()=>{clearTimeout(shut.t);if($('dlg').open)$('dlg').close()};
 const later=ms=>{clearTimeout(shut.t);shut.t=setTimeout(shut,ms)};
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg')||e.target.closest('[data-x]'))shut()});
 $('dlg').addEventListener('close',()=>{if($('dlg').open)return;clearTimeout(shut.t);$('dlg').innerHTML='';pad.key=null});
@@ -252,6 +260,15 @@ const okBox=(h,p,big,wait)=>{open_(`<div class="done" role="status" data-x><h2>$
 /* PIN：平板只送加密後的值，不存也不送號碼 */
 const hash=async(pin,salt)=>{const te=new TextEncoder(),k=await crypto.subtle.importKey('raw',te.encode(pin),'PBKDF2',false,['deriveBits']);
   return hex(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:te.encode(salt),iterations:150000},k,256)))};
+/* 每個人自己的打卡和工時：看過、打過卡之後，用 PIN 算出來的值加密存在平板。PIN 對才打得開，平板上沒有 PIN 也沒有鑰匙 */
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)},un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const boxKey=async h=>crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mine|'+h)),'AES-GCM',false,['encrypt','decrypt']);
+async function stash(e,h,r){try{const iv=crypto.getRandomValues(new Uint8Array(12)),c=await crypto.subtle.encrypt({name:'AES-GCM',iv},await boxKey(h),new TextEncoder().encode(JSON.stringify({...r,at:now()})));LS.set('m_'+e,{s:st(e).salt,i:b64(iv),c:b64(new Uint8Array(c))})}catch(z){}}
+async function peek(h,x){try{return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(x.i)},await boxKey(h),un64(x.c))))}catch(z){return null}}
+/* 離職、換過 PIN 的人，存著的就清掉 */
+const sweep=()=>LS.keys('m_').forEach(k=>{const s=S.staff.find(x=>'m_'+x.id===k),x=LS.get(k,null);if(!s||!x||x.s!==s.salt)LS.del(k)});
+/* 打完卡先把自己的資料備好，之後點開不用等 */
+const warm=(e,h)=>setTimeout(async()=>{try{const r=await call('mine',{e,h});if(r.ok)await stash(e,h,r)}catch(z){}},5000);
 /* 數字鍵盤。done 回傳文字＝錯誤訊息 */
 function pad(root,n,done,cells){
   let v='',b=false;const dots=root.querySelector('.dots'),err=root.querySelector('[role=alert]');
@@ -277,27 +294,29 @@ function newPin(e,old,then,title,err){
       if(q!==p)return newPin(e,old,then,title,'兩次不一樣，請重新設定。');
       const salt=rid(),nh=await hash(p,salt),r=await call('setpin',{e,by:old?'self':'first',h:old||'',salt,nh});
       if(!r.ok){if(r.code==='taken')refresh();return r.err}
-      const s=st(e);s.pin=1;s.salt=salt;LS.set('state',S);then({e,h:nh,ok:true})})},err);
+      const s=st(e);s.pin=1;s.salt=salt;LS.set('state',S);LS.del('m_'+e);then({e,h:nh,ok:true})})},err);
 }
 /* 點名字 → 輸入 PIN → 做事。PIN 送出檢查的同時就先開下一個畫面，不用等 */
-const NOTE='輸入 PIN 打卡。忘記了請找老闆重設。';
+const NOTE='輸入 PIN 打卡。忘記了請找老闆重設。',lock={};
 function enter(e,go=punchBox,note=NOTE,err=''){
   say('');const s=st(e);
   if(!s.pin){if(online===false)return say('沒有連上網路，暫時不能設定 PIN。',1);return newPin(e,'',go,nm(e)+' 第一次使用，請設定 PIN')}
   pinBox(nm(e),note,async p=>{
+    const w=(lock[e]||0)-Date.now();if(w>0)return '錯太多次，請等 '+Math.ceil(w/1e3)+' 秒再試。';
     const A={e,h:await hash(p,s.salt),ok:null};
-    call('check',{e,h:A.h}).then(r=>{if(r.ok)A.ok=true;else if(r.code!=='busy')back(A,r,go,note)},()=>{A.net=true});
+    /* 看班表和修改紀錄時，讀資料本身就會對 PIN，不用再多問一次 */
+    if(go===punchBox)call('check',{e,h:A.h}).then(r=>{if(r.ok)A.ok=true;else if(r.code!=='busy')back(A,r,go,note)},()=>{A.net=true});
     go(A)},err);
 }
 /* PIN 不對：回到輸入 PIN */
 function back(A,r,go,note){
-  A.dead=true;if(!$('dlg').open||$('dlg').dataset.who!==A.e)return;
+  A.dead=true;if(r.code==='locked')lock[A.e]=Date.now()+(r.sec||60)*1e3;if(!$('dlg').open||$('dlg').dataset.who!==A.e)return;
   if(r.code==='nopin'){shut();say(r.err,1);refresh();return}
   if(r.code==='pin'||r.code==='locked')enter(A.e,go,note,r.err);else{shut();say(r.err||'沒有成功，請再試一次。',1)}
 }
 /* 打卡 */
 function punchBox(A){
-  const e=A.e,l=punches(e),nx=nextK(e),pid=rid(),ms=(S.miss||{})[e],sh=st(e).sch,g=segOf(sh),soon=!(sh&&sh[3])&&!l.length&&g&&atMin(now())<atMin(atOn(today(),g[0][0]))-10;let sure='';$('dlg').dataset.who=e;
+  const e=A.e,l=punches(e),nx=nextK(e),pid=rid(),ms=(S.miss||{})[e],sh=shOf(e),g=segOf(sh),soon=!(sh&&sh[3])&&!l.length&&g&&atMin(now())<atMin(atOn(today(),g[0][0]))-10;let sure='';$('dlg').dataset.who=e;
   open_(`<div class="box"><div class="row"><h2 style="margin:0;font-size:28px">${esc(nm(e))}</h2><button data-x>取消</button></div>
   ${sh===undefined?'':`<p class="shift num">今天的班：${esc(shiftTxt(sh))}${soon?`<small>提早到的時間不算工時，從 ${hm(atOn(today(),g[0][0]))} 開始算。老闆請你提早來的，由老闆在報表核准。</small>`:''}</p>`}<div>${l.length?'今天：'+l.map(p=>`${KN[p.k]} <b class="num">${hm(p.t)}</b>`).join('、'):'今天還沒打卡'}</div>
   <div class="keys">${keys(e).map(k=>`<button data-k="${k}" class="${k===nx?'main':''}">${KN[k]}</button>`).join('')}</div>${nb(e)?'<p class="mut" style="margin:0">空班不用打卡，整天班會自動扣 15:00–17:00 兩小時。</p>':''}
@@ -312,7 +331,7 @@ function punchBox(A){
     if(A.net&&online===false)return keep();
     try{
       const r=await call('punch',{e,h:A.h,k,t,pid},12000);
-      if(r.ok){S.p.push({i:pid,e,k,t:r.t||t});LS.set('state',S);draw();okBox(nm(e)+' '+KN[k],'已記錄'+(k==='out'?'，今天工時 '+atDur(calcDay(punches(e),st(e).sch,today(),{nobr:nb(e)}).w):''),hm(r.t||t));if(k==='out')later(4000);setTimeout(refresh,3000);return}
+      if(r.ok){S.p.push({i:pid,e,k,t:r.t||t});LS.set('state',S);draw();okBox(nm(e)+' '+KN[k],'已記錄'+(k==='out'?'，今天工時 '+atDur(calcDay(punches(e),shOf(e),today(),{nobr:nb(e)}).w):''),hm(r.t||t));if(k==='out')later(4000);setTimeout(refresh,3000);if(k==='out'||!LS.get('m_'+e,null))warm(e,A.h);return}
       if(r.code==='busy')return keep();
       if(A.dead)return;
       if(/^(pin|locked|nopin|staff|device)$/.test(r.code||''))return back(A,r,punchBox,NOTE);
@@ -343,37 +362,52 @@ const moAdd=(m,n)=>{const x=+m.slice(0,4)*12+ +m.slice(5)-1+n;return Math.floor(
 /* 整理後台給的資料：某天的班 r.shift(d)、某天的打卡和工時 r.day(d) */
 function mineCalc(r,e){
   const E=atMerge(r.p,r.fix),C={};
-  r.shift=d=>{if(r.sch[d])return r.sch[d];const k=(new Date(d+'T00:00:00Z').getUTCDay()+6)%7;for(let i=0;i<7;i++){const x=r.sch[addD(d,i-k)];if(x&&x[0])return []}return null};
+  r.shift=d=>dayIn(r.sch,d);
+  r.gap=d=>!!r.old&&d>=r.old&&d<r.d; /* 這幾天的打卡還沒跟後台核對過 */
   r.day=d=>{if(C[d]&&d!==r.d)return C[d];const k=e+'|'+d,s=r.sch[d],c=calcDay(E.by[k]||[],s,d,{live:d===r.d,ft:r.kind==='正職',noot:r.set.noot,nobr:r.set.nobr,hol:!!r.hol[d],early:E.early[k]===1,ok:!!E.ok[k],grace:r.set.grace,all:r.set.all});
     c.wait=r.wait.filter(x=>x.d===d);c.shut=!!E.shut[d];c.no=!c.p.length&&!!s&&s[1]>0&&!s[3]&&d<r.d&&d>=r.set.start&&!c.shut&&!E.ok[k];c.paid=E.early[k]===1;return C[d]=c};
   return r;
 }
+/* 今天的打卡用平板上最新的 */
+const mineP=(e,l)=>{const d=today(),m={};l.forEach(p=>m[p.i]=p);punches(e).forEach(p=>{const i=p.i||p.pid;m[i]={i,e,k:p.k,t:p.t,d}});return Object.values(m)};
+/* 只有班表，打卡和工時還沒讀到 */
+const plain=e=>{const C=S.cal,d=today();return {d,old:'0',first:C.first,kind:st(e).kind,p:mineP(e,[]),fix:[],wait:[],sch:calOf(e),hol:C.h,set:{...C.set,noot:false,nobr:nb(e)}}};
+/* 上次存的：到那天為止。那天已經打了「下班」就算到那天，不然那天起先不算 */
+const saved=(e,c)=>{const l=c.p.filter(p=>p.d===c.d).sort((x,y)=>x.t-y.t).pop();return {...c,d:today(),old:l&&l.k==='out'?addD(c.d,1):c.d,p:mineP(e,c.p),...(S.cal?{sch:calOf(e,c.sch),hol:S.cal.h}:{})}};
+/* 先畫平板上已經有的，再到背景跟後台核對，不用等 */
 async function myMine(A){
-  const e=A.e;$('dlg').dataset.who=e;const wait=t=>open_(`<div class="box"><div class="row"><h2 style="margin:0">${esc(nm(e))}</h2><button data-x class="main">看完了</button></div><p class="${t?'bad':''}" role="status">${esc(t||'讀取中…')}</p></div>`,1);
-  wait();later(6e4);let r;try{r=await call('mine',{e,h:A.h})}catch(z){r={err:'沒有連上網路，請稍後再試。'}}
-  if(A.dead||!$('dlg').open||$('dlg').dataset.who!==e)return;
-  if(/^(pin|locked|nopin)$/.test(r.code||''))return back(A,r,myMine,MINE);
-  later(6e4);if(!r.ok)return wait(r.err||'沒有讀到，請再試一次。');
-  drawMine(A,mineCalc(r,e),r.d.slice(0,7),r.d);
+  const e=A.e,D=$('dlg'),x=LS.get('m_'+e,null),c=x&&await peek(A.h,x);if(A.dead)return;
+  D.dataset.who=e;delete A.m;
+  const wait=t=>{open_(`<div class="box"><div class="row"><h2 style="margin:0">${esc(nm(e))}</h2><button data-x class="main">看完了</button></div><p class="${t?'bad':''}" role="status">${esc(t||'讀取中…')}</p></div>`,1);A.v=view};
+  const show=(r,n)=>{const y=D.scrollTop,m=A.m;A.note=n;drawMine(A,mineCalc(r,e),m||r.d.slice(0,7),m?A.sel:r.d);D.scrollTop=y;later(6e4)};
+  const have=c?()=>saved(e,c):!x&&S.cal?()=>plain(e):null; /* 存著的打不開＝PIN 可能不對，等後台確認再顯示 */
+  have?show(have(),1):wait();later(6e4);
+  let r;try{r=await call('mine',{e,h:A.h})}catch(z){r={net:1,err:'沒有連上網路，請稍後再試。'}}
+  if(r.ok)await stash(e,A.h,r);
+  if(/^(pin|locked|nopin|staff)$/.test(r.code||'')){if(c&&r.code!=='locked')LS.del('m_'+e);return back(A,r,myMine,MINE)}
+  if(A.dead||!D.open||A.v!==view)return;
+  if(r.ok)return show(r,0);
+  have?show(have(),r.net?(c?'沒有連上網路，工時是 '+dl(dayOf(c.at))+' '+hm(c.at)+' 的資料。':'沒有連上網路，連上後才看得到打卡和工時。'):r.err):wait(r.err||'沒有讀到，請再試一次。');
 }
 function drawMine(A,r,m,sel){
+  A.m=m;A.sel=sel;const N=A.note,only=r.old==='0'; /* N：1 正在核對，文字＝沒讀到的原因 */
   const t=r.d,m0=t.slice(0,7),n=new Date(Date.UTC(+m.slice(0,4),+m.slice(5),0)).getUTCDate(),k0=(new Date(m+'-01T00:00:00Z').getUTCDay()+6)%7,has=x=>x===m0||(x<m0?x>=r.first&&x>=moAdd(m0,-1):Object.keys(r.sch).some(d=>d.slice(0,7)===x));
   let w=0,days=0,bad=0,plan=0,cells='';
   for(let i=1;i<=n;i++){
     const d=m+'-'+String(i).padStart(2,'0'),s=r.sch[d],f=r.shift(d),c=r.day(d),on=s&&(s[1]>0||s[0]==='公假');let b='',l='';
-    if(on)plan++;if(d<t){w+=c.w;if(c.w>0)days++;if((c.bad.length||c.no)&&!c.wait.length)bad++}
-    if(c.wait.length)b='<b class="wt">審核中</b>';else if(d<=t&&c.bad.length)b='<b class="no">漏打</b>';else if(c.no)b='<b class="no">沒打卡</b>';else if(c.w>0)b=`<b class="ok num">${atDur(c.w)}</b>`;else if(s&&s[3])b='<b class="wt">請假</b>';else if(c.shut)b='<small class="mut">店休</small>';
+    const g=r.gap(d);if(on)plan++;if(d<t&&!g){w+=c.w;if(c.w>0)days++;if((c.bad.length||c.no)&&!c.wait.length)bad++}
+    if(g)b=on?'<small class="mut">…</small>':s&&s[3]?'<b class="wt">請假</b>':'';else if(c.wait.length)b='<b class="wt">審核中</b>';else if(d<=t&&c.bad.length)b='<b class="no">漏打</b>';else if(c.no)b='<b class="no">沒打卡</b>';else if(c.w>0)b=`<b class="ok num">${atDur(c.w)}</b>`;else if(s&&s[3])b='<b class="wt">請假</b>';else if(c.shut)b='<small class="mut">店休</small>';
     const sh=s?(on?base(s[0]):s[0]?'取消':''):f?'休':d>=t?'未排':'';
     cells+=`<button class="day${d===t?' now':''}${!s&&!c.p.length&&d<t?' none':''}" data-d="${d}" aria-pressed="${d===sel}"><i class="num${r.hol[d]?' hol':''}">${i}</i><small class="num${s?'':' mut'}">${esc(sh)}</small>${b}</button>`;
   }
   const nav=(x,l,a)=>`<button data-m="${x}" aria-label="${a}" ${has(x)?'':'disabled'}>${l}</button>`;
   open_(`<div class="box my"><div class="row"><h2 style="margin:0">${esc(nm(A.e))}</h2><button data-x class="main">看完了</button></div>
   <div class="mo">${nav(moAdd(m,-1),'‹','上個月')}<b class="num">${+m.slice(0,4)} 年 ${+m.slice(5)} 月</b>${nav(moAdd(m,1),'›','下個月')}</div>
-  <p class="sum">${m>m0?`<span>排班 <b class="num">${plan}</b>天</span>`:`<span><b class="num">${atDur(w)}</b>工時${m===m0?'（到昨天）':''}</span><span>上班 ${days} 天</span>${bad?`<span class="bad">${bad} 天要補打卡</span>`:''}`}</p>
-  ${t<r.set.start&&m<=m0?`<p class="mut nt">${dl(r.set.start)}以前是試用，不會用來算薪水。</p>`:''}
+  <p class="sum">${m>m0||only?`<span>排班 <b class="num">${plan}</b>天</span>`:`<span><b class="num">${atDur(w)}</b>工時${m===m0?r.old&&r.old<t?`（到 ${md(addD(r.old,-1))}）`:'（到昨天）':''}</span><span>上班 ${days} 天</span>${bad?`<span class="bad">${bad} 天要補打卡</span>`:''}`}${N===1?`<span class="mut" role="status">${only?'工時讀取中…':'更新中…'}</span>`:''}</p>
+  ${N&&N!==1?`<p class="bad nt" role="status">${esc(N)}</p>`:t<r.set.start&&m<=m0?`<p class="mut nt">${dl(r.set.start)}以前是試用，不會用來算薪水。</p>`:''}
   <div class="cal">${[...'一二三四五六日'].map(x=>`<span>${x}</span>`).join('')}${'<span></span>'.repeat(k0)}${cells}</div><div class="det" id="det" aria-live="polite"></div></div>`,1);
-  $('dlg').dataset.who=A.e;
-  const show=d=>{later(6e4);sel=d;$('dlg').querySelectorAll('[data-d]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===d));$('det').innerHTML=detail(r,d);const q=$('askday');if(q)q.onclick=()=>askBox(A,q.dataset.k,d)};
+  $('dlg').dataset.who=A.e;A.v=view;
+  const show=d=>{later(6e4);sel=A.sel=d;$('dlg').querySelectorAll('[data-d]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===d));$('det').innerHTML=detail(r,d);const q=$('askday');if(q)q.onclick=()=>askBox(A,q.dataset.k,d)};
   $('dlg').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>show(b.dataset.d));
   $('dlg').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{later(6e4);drawMine(A,r,b.dataset.m,b.dataset.m===m0?t:'')});
   if(sel)show(sel);else $('det').innerHTML='<p class="mut">點日期看當天的班和打卡。</p>';
@@ -381,6 +415,7 @@ function drawMine(A,r,m,sel){
 function detail(r,d){
   const c=r.day(d),s=r.shift(d),p=(t,k)=>`<p class="${k||''}">${t}</p>`,q=c.bad[0],past=d<r.d;let h=`<h3>${dl(d)}${r.hol[d]?`<span class="tag">${esc(r.hol[d])}</span>`:''}</h3>`,ask='';
   if(s||!past)h+=p('班表：'+(s&&s[2]?esc(base(s[0]))+' ':'')+esc(shiftTxt(s)),'num');
+  if(r.gap(d))return h+p('打卡和工時還沒讀到。','mut');
   if(c.p.length)h+=p('打卡：'+c.p.map((x,i)=>`<span class="nb">${KN[x.k]} <b>${hm(x.t)}</b>${x.ed?'（改過）':''}${i<c.p.length-1?'、':''}</span>`).join('<wbr>'),'num');
   if(c.w>0)h+=p(`工時：<b>${atDur(c.w)}</b>${c.open&&!past?'（還在上班中）':''}${c.ot1+c.ot2>0?`，其中超過 8 小時 ${atDur(c.ot1+c.ot2)}`:''}`,'num');
   if(c.br>0)h+=p(`空班不用打卡，已自動扣 ${atDur(c.br)}。`,'mut');
@@ -409,7 +444,7 @@ async function myLog(A){
 const LOGN='輸入 PIN 看自己的修改紀錄。忘記了請找老闆重設。';
 
 /* 登記平板 */
-function unpaired(m){DEV=null;LS.set('dev',null);shut();draw();say(m||'',1)}
+function unpaired(m){DEV=null;LS.set('dev',null);S={staff:[],p:[],d:''};LS.set('state',S);LS.keys('m_').forEach(LS.del);shut();draw();say(m||'',1)}
 function drawPair(){
   const v=$('v-pair');if(v.dataset.on)return;v.dataset.on='1';
   const ios=/iP(ad|hone)|Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1,home=navigator.standalone||matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches;
