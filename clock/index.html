@@ -42,7 +42,7 @@ section{padding:20px 0 calc(56px + env(safe-area-inset-bottom,0px))}h2{font-size
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
 .tiles button{text-align:left;padding:16px;min-height:112px;display:grid;align-content:space-between}
 .tiles b{font-size:26px;line-height:1.2;display:block}
-.st{font-weight:500}.st.on{color:var(--on)}.st.rest{color:var(--rest)}.st.off{color:var(--mut)}
+.st{font-weight:500}.st.on{color:var(--on)}.st.rest{color:var(--rest)}.st.off{color:var(--mut)}.st.miss{color:var(--hot);font-weight:700}
 .card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
 dialog{border:0;border-radius:14px;padding:0;width:min(560px,calc(100vw - 24px));max-height:92vh;background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:#1a0a0899}
@@ -83,7 +83,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut)}label input,label sel
 <dialog id="dlg"></dialog>
 <script>
 'use strict';
-const API='https://script.google.com/macros/s/AKfycbyku9Bgn9fKEhRRpLEs07OrM5Y47GPC9IquclMZ7oUQhUOwu6BPElfHAXoItVh8GNiDNg/exec',VER=4;
+const API='https://script.google.com/macros/s/AKfycbyku9Bgn9fKEhRRpLEs07OrM5Y47GPC9IquclMZ7oUQhUOwu6BPElfHAXoItVh8GNiDNg/exec',VER=5;
 /* ===== 打卡的計算(人事 > 出勤、薪資試算共用)=====
    時間是毫秒,一律台北時間;凌晨 5 點前算前一天;工時算到分鐘 */
 var ATK={in:'上班',bout:'空班開始',bin:'空班結束',out:'下班'};
@@ -123,7 +123,7 @@ function atMerge(raw,fix){
      nobr 不打空班:只看上班和下班,整天班自動扣 15:00–17:00,只上午或只晚上的班不扣}
    bad = 沒處理完不能結算;soft = 提醒而已 */
 function atCalc(ps,o){
-  var p=[],r={p:p,seg:[],w:0,act:0,early:0,late:0,ded:0,ot1:0,ot2:0,hol:0,bad:[],soft:[],open:null,last:null,sch:0,abs:false,br:0};
+  var p=[],r={p:p,seg:[],w:0,act:0,early:0,late:0,ded:0,ot1:0,ot2:0,hol:0,bad:[],soft:[],open:null,last:null,sch:0,abs:false,br:0,eo:0};
   ps.slice().sort(function(a,b){return a.t-b.t}).forEach(function(x){var q=p[p.length-1];
     /* 同一動作 10 分鐘內按兩次:上班類取最早,下班類取最晚 */
     if(q&&q.k===x.k&&x.t-q.t<=6e5){if(x.k==='bout'||x.k==='out')p[p.length-1]=x}else p.push(x)});
@@ -139,6 +139,8 @@ function atCalc(ps,o){
     else r.bad.push({k:last==='bout'?'bin':'in',hi:x.t,m:'漏打「'+(last==='bout'?'空班結束':'上班')+'」'});
     last=x.k});
   r.open=open;r.last=last;
+  /* 早退:最後一筆是下班,比班表早,超過寬限才記。只提醒,不影響工時和薪資 */
+  if(last==='out'&&G.length){var lo=p.filter(function(x){return x.k==='out'}).pop(),ea=G[G.length-1].b-atMin(lo.t);if(ea>(o.grace||0))r.eo=ea}
   if(open){if(o.live)r.seg.push({a:atMin(open.t),b:Math.max(atMin(open.t),atMin(o.now)),run:1});else r.bad.push({k:'out',lo:open.t,m:'漏打「下班」'})}
   else if(last==='bout'&&!o.live&&!o.ok)r.bad.push({k:'bin',lo:p[p.length-1].t,c:'空班後沒回來',m:'空班後沒有再打卡'});
   if(o.nobr){var A=atMin(atOn(o.d,15)),B=atMin(atOn(o.d,17)),S=[];
@@ -163,6 +165,18 @@ function atCalc(ps,o){
   if(r.early>=15&&!o.early&&!o.enone)r.soft.push({k:'early',m:'早到 '+r.early+' 分,還沒算進工時'});
   if(r.w>720)r.soft.push({k:'long',m:'超過 12 小時'});
   return r}
+/* 依班表現在該打、還沒打的卡。p 當天有效打卡;o:{d, segs, now, nobr, w1 上班和回來晚幾毫秒才算, w2 空班和下班晚幾毫秒才算}
+   回傳 {k 動作, t 班表時間},沒有就是 null */
+function atDue(p,o){
+  var G=o.segs||[],n=G.length-1;if(n<0)return null;
+  if(o.nobr)p=p.filter(function(x){return x.k==='in'||x.k==='out'});
+  var L=p[p.length-1],a=function(i){return atOn(o.d,G[i][0])},b=function(i){return atOn(o.d,G[i][1])};
+  if(!L)return o.now>=a(0)+o.w1?{k:'in',t:a(0)}:null;
+  if(L.k==='out')return null;
+  if(L.k==='bout')return n>0&&L.t<a(n)&&o.now>=a(n)+o.w1?{k:'bin',t:a(n)}:null;
+  if(n>0&&!o.nobr&&L.t<b(0)&&o.now>=b(0)+o.w2&&o.now<a(n))return {k:'bout',t:b(0)};
+  return o.now>=b(n)+o.w2?{k:'out',t:b(n)}:null}
+var ATDUE={'in':'上班',bout:'空班',bin:'空班結束',out:'下班'};
 /* 時間一律以台北時間計，凌晨 5 點前算前一天 */
 const H=36e5,KN={in:'上班',bout:'空班開始',bin:'空班結束',out:'下班'};
 const tw=t=>new Date(t+8*H).toISOString(),dayOf=t=>tw(t-5*H).slice(0,10),hm=t=>tw(t).slice(11,16);
@@ -192,11 +206,14 @@ const calOf=(e,old)=>{const n=nm(e),o={};for(const d in S.cal.s){const x=S.cal.s
 /* 今天的班。平板睡著過了一天、還沒連上時，用先抓好的班表 */
 const shOf=e=>S.d===today()||!S.cal?st(e).sch:dayIn(calOf(e),today());
 const mySeg=e=>segOf(shOf(e));
+/* 過了班表時間還沒打的卡，名字下面顯示紅字。空班和下班晚 15 分鐘才算；當天有請假就不提醒 */
+const due=e=>{const s=shOf(e),g=segOf(s);return g&&!s[3]?atDue(punches(e),{d:today(),segs:g,now:now(),nobr:nb(e),w1:6e4,w2:9e5}):null};
 
 /* 時鐘 */
-let day0=today();
+let day0=today(),min0=0,tilesH='';
 function tick(){const t=now(),s=tw(t);$('clock').textContent=s.slice(11,19);$('date').textContent=+s.slice(0,4)+' 年 '+dl(s.slice(0,10));
-  if(today()!==day0&&!$('dlg').open){day0=today();if(online)location.reload();else draw()}}
+  if(today()!==day0&&!$('dlg').open){day0=today();if(online)location.reload();else draw()}
+  const m=Math.floor(t/6e4);if(m!==min0){min0=m;if(DEV&&tab==='punch'&&!$('dlg').open)draw()}} /* 每分鐘看一次有沒有人過了時間還沒打卡 */
 
 /* 連線 */
 async function call(a,body,ms){
@@ -246,6 +263,7 @@ function doubt(e,k){
   if(L==='bout')return k==='out'?'你還沒打「空班結束」。'+ask:'你已經在空班中了。';
   if(k==='out'&&L==='in'&&g&&g.length>1&&t<atOn(d,g[1][0]))return `你 ${hm(atOn(d,g[1][0]))} 還有班，${nb(e)?'空班不用打卡':'去空班請按「空班開始」'}。`;
   if(k==='bout'&&g&&g.length===1)return '你今天後面沒有班了，離開請按「下班」。';
+  if(k==='out'&&g&&!shOf(e)[3]){const z=atOn(d,g[g.length-1][1]),m=atMin(z)-atMin(t),h=Math.floor(m/60);if(m>((S.cal&&S.cal.set||{}).grace||10))return `你的班到 ${hm(z)}，現在下班早了 ${h?h+' 小時 ':''}${m%60?m%60+' 分鐘':''}`.trim()+'。'}
   return '';
 }
 
@@ -462,8 +480,9 @@ function draw(){
   for(const k of['punch','mine','log'])$('v-'+k).hidden=p||k!==tab;
   if(p)return drawPair();
   $('nav').innerHTML=[['punch','打卡'],['mine','我的班和工時'],['log','修改紀錄']].map(([k,n])=>`<button role="tab" data-t="${k}" aria-selected="${k===tab}">${n}</button>`).join('');
-  if(tab==='punch')$('tiles').innerHTML=S.staff.map(s=>{const x=last(s.id),[c,t]=!x?['off','未上班']:x.k==='bout'?['rest','空班中，'+hm(x.t)+' 起']:x.k==='out'?['off','已下班 '+hm(x.t)]:['on','上班中，'+hm(x.t)+' 起'];
+  if(tab==='punch'){const h=S.staff.map(s=>{const w=due(s.id),x=last(s.id),[c,t]=w?['miss',`${hm(w.t)} ${ATDUE[w.k]}<br>還沒打卡`]:!x?['off','未上班']:x.k==='bout'?['rest','空班中，'+hm(x.t)+' 起']:x.k==='out'?['off','已下班 '+hm(x.t)]:['on','上班中，'+hm(x.t)+' 起'];
     return `<button data-e="${esc(s.id)}"><b>${esc(s.name)}</b><span class="st ${c} num">${t}</span></button>`}).join('')||`<p>${online===null?'讀取中…':'還沒有員工名單，請老闆到營運報表的「人事 › 出勤」新增。'}</p>`;
+    if(h!==tilesH){tilesH=h;$('tiles').innerHTML=h}} /* 沒變就不重畫，免得剛好按到時沒反應 */
   else $('v-'+tab).innerHTML=`<h2>點自己的名字，看自己的${tab==='mine'?'班表和工時':'修改紀錄'}</h2><div class="tiles">`+S.staff.map(s=>`<button data-${tab}="${esc(s.id)}"><b>${esc(s.name)}</b><span class="mut">要輸入 PIN</span></button>`).join('')+'</div>';
 }
 document.body.addEventListener('click',ev=>{
