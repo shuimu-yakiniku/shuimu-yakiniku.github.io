@@ -103,15 +103,13 @@ function atH(m){return Math.round(m/60*100+1e-9)/100}
 
 /* 原始打卡 + 老闆的處理 → 有效打卡。原始資料不動 */
 function atMerge(raw,fix){
-  var m={},o={early:{},eout:{},ok:{},shut:{},done:{}};
+  var m={},o={eout:{},ok:{},shut:{},done:{}};
   raw.forEach(function(p){m[p.i]=p});
   fix.forEach(function(f){var key=f.e+'|'+f.d;
     if(f.req)o.done[f.req]=f;
     if(f.k==='out'&&/^(新增|核准補打卡|修改|刪除)$/.test(f.op))delete o.eout[key]; /* 核准後又改了下班時間,就照新的時間 */
     if(f.op==='新增'||f.op==='核准補打卡'||f.op==='修改'){if(f.k&&f.t)m[f.pid]={i:f.pid,e:f.e,d:f.d,k:f.k,t:f.t,src:(m[f.pid]||{}).src||'補',ed:f}}
     else if(f.op==='刪除')delete m[f.pid];
-    else if(f.op==='提早上班照算')o.early[key]=1;
-    else if(f.op==='提早上班不算')o.early[key]=-1;
     else if(f.op==='提早下班照算')o.eout[key]=f.t;
     else if(f.op==='提早下班不算')delete o.eout[key];
     else if(f.op==='確認無誤')o.ok[key]=f;
@@ -122,7 +120,7 @@ function atMerge(raw,fix){
   return o}
 
 /* 一個人一天。
-   ps 當天有效打卡;o:{d 日期, segs 班表時段[[11,15],[17,22]](沒排班是 null), live 今天還在進行, now, ft 正職, noot 不算加班, hol 國定假日, early 提早照算, eout 提早下班核准算到幾點, ok 已確認, grace 遲到寬限, all 超過寬限從第 1 分鐘扣,
+   ps 當天有效打卡;o:{d 日期, segs 班表時段[[11,15],[17,22]](沒排班是 null), live 今天還在進行, now, ft 正職, noot 不算加班, hol 國定假日, eout 提早下班核准算到幾點, ok 已確認, grace 遲到寬限, all 超過寬限從第 1 分鐘扣,
      nobr 不打空班:只看上班和下班,整天班自動扣 15:00–17:00,只上午或只晚上的班不扣}
    bad = 沒處理完不能結算;soft = 提醒而已 */
 function atCalc(ps,o){
@@ -154,7 +152,7 @@ function atCalc(ps,o){
   r.seg.forEach(function(s){var g=null;
     for(var i=0;i<G.length;i++)if(G[i].b>s.a){g=G[i];break}
     s.p=s.a;
-    if(g&&s.a<g.a){s.e=Math.min(s.b,g.a)-s.a;r.early+=s.e;if(!o.early)s.p=s.a+s.e}
+    if(g&&s.a<g.a){s.e=Math.min(s.b,g.a)-s.a;r.early+=s.e;s.p=s.a+s.e} /* 早到一律不算 */
     else if(g&&!g.hit&&s.a>g.a){s.l=s.a-g.a;r.late+=s.l}
     G.forEach(function(x){if(s.b>x.a&&s.a<x.b)x.hit=true});
     r.act+=s.b-s.a-(s.x||0);r.w+=s.b-s.p});
@@ -167,7 +165,6 @@ function atCalc(ps,o){
   if(o.ft&&!o.noot){var L=0,gr=o.grace||0;r.seg.forEach(function(s){if(s.l>gr)L+=o.all?s.l:s.l-gr});r.lateN=L;r.ded=Math.min(L,Math.max(0,480-r.w))} /* 當天做滿 8 小時就不扣,免得少給薪水 */
   if(!p.length&&r.sch>0)r.abs=true;
   if(p.length&&!G.length)r.soft.push({k:'uns',m:'班表沒有排'});
-  if(r.early>=15&&!o.early&&!o.enone)r.soft.push({k:'early',m:'早到 '+r.early+' 分,還沒算進工時'});
   if(r.w>720)r.soft.push({k:'long',m:'超過 12 小時'});
   return r}
 /* 依班表現在該打、還沒打的卡。p 當天有效打卡;o:{d, segs, now, nobr, w1 上班和回來晚幾毫秒才算, w2 空班和下班晚幾毫秒才算}
@@ -345,7 +342,7 @@ function back(A,r,go,note){
 function punchBox(A){
   const e=A.e,l=punches(e),nx=nextK(e),pid=rid(),ms=(S.miss||{})[e],sh=shOf(e),g=segOf(sh),soon=!(sh&&sh[3])&&!l.length&&g&&atMin(now())<atMin(atOn(today(),g[0][0]))-10;let sure='';$('dlg').dataset.who=e;
   open_(`<div class="box"><div class="row"><h2 style="margin:0;font-size:28px">${esc(nm(e))}</h2><button data-x>取消</button></div>
-  ${sh===undefined?'':`<p class="shift num">今天的班：${esc(shiftTxt(sh))}${soon?`<small>提早到的時間不算工時，從 ${hm(atOn(today(),g[0][0]))} 開始算。老闆請你提早來的，由老闆在報表核准。</small>`:''}</p>`}<div>${l.length?'今天：'+l.map(p=>`${KN[p.k]} <b class="num">${hm(p.t)}</b>`).join('、'):'今天還沒打卡'}</div>
+  ${sh===undefined?'':`<p class="shift num">今天的班：${esc(shiftTxt(sh))}${soon?`<small>提早到的時間不算工時，從 ${hm(atOn(today(),g[0][0]))} 開始算。</small>`:''}</p>`}<div>${l.length?'今天：'+l.map(p=>`${KN[p.k]} <b class="num">${hm(p.t)}</b>`).join('、'):'今天還沒打卡'}</div>
   <div class="keys">${keys(e).map(k=>`<button data-k="${k}" class="${k===nx?'main':''}">${KN[k]}</button>`).join('')}</div>${nb(e)?'<p class="mut" style="margin:0">空班不用打卡，整天班會自動扣 15:00–17:00 兩小時。</p>':''}
   <p id="perr" class="bad" role="alert" style="margin:0" hidden></p>${ms?`<div class="card" style="margin:0"><span class="bad">${dl(ms.d)} 沒有打「${KN[ms.k]}」</span><button id="askmiss">補打卡</button></div>`:''}<div class="tri"><button id="mine">我的班和工時</button><button id="askfix">申請補打卡</button><button id="chpin">修改 PIN</button></div></div>`);
   later(45000);const err=m=>{$('perr').hidden=false;$('perr').textContent=m};
@@ -404,8 +401,8 @@ function mineCalc(r,e){
   const E=atMerge(r.p,r.fix),C={};
   r.shift=d=>dayIn(r.sch,d);
   r.gap=d=>!!r.old&&d>=r.old&&d<r.d; /* 這幾天的打卡還沒跟後台核對過 */
-  r.day=d=>{if(C[d]&&d!==r.d)return C[d];const k=e+'|'+d,s=r.sch[d],c=calcDay(E.by[k]||[],s,d,{live:d===r.d,ft:r.kind==='正職',noot:r.set.noot,nobr:r.set.nobr,hol:!!r.hol[d],early:E.early[k]===1,eout:E.eout[k],ok:!!E.ok[k],grace:r.set.grace,all:r.set.all});
-    c.wait=r.wait.filter(x=>x.d===d&&x.k!==EO);c.eow=r.wait.find(x=>x.d===d&&x.k===EO);c.eout=E.eout[k];c.shut=!!E.shut[d];c.no=!c.p.length&&!!s&&s[1]>0&&!s[3]&&d<r.d&&d>=r.set.start&&!c.shut&&!E.ok[k];c.paid=E.early[k]===1;return C[d]=c};
+  r.day=d=>{if(C[d]&&d!==r.d)return C[d];const k=e+'|'+d,s=r.sch[d],c=calcDay(E.by[k]||[],s,d,{live:d===r.d,ft:r.kind==='正職',noot:r.set.noot,nobr:r.set.nobr,hol:!!r.hol[d],eout:E.eout[k],ok:!!E.ok[k],grace:r.set.grace,all:r.set.all});
+    c.wait=r.wait.filter(x=>x.d===d&&x.k!==EO);c.eow=r.wait.find(x=>x.d===d&&x.k===EO);c.eout=E.eout[k];c.shut=!!E.shut[d];c.no=!c.p.length&&!!s&&s[1]>0&&!s[3]&&d<r.d&&d>=r.set.start&&!c.shut&&!E.ok[k];return C[d]=c};
   return r;
 }
 /* 今天的打卡用平板上最新的 */
@@ -461,7 +458,7 @@ function detail(r,d){
   if(c.br>0)h+=p(`空班不用打卡，已自動扣 ${atDur(c.br)}。`,'mut');
   if(c.ex>0)h+=p(`提早 ${durT(c.ex)}下班，老闆核准，工時算到 ${hm(c.eout)}。`,'mut');
   if(c.eow)h+=p(`提早下班，申請算到 ${esc(c.eow.t)}，等老闆審核。`,'st rest');
-  if(c.early>=10)h+=p(`提早到 ${c.early} 分鐘，${c.paid?'老闆核准，有算工時':'沒有算進工時'}。`,'mut');
+  if(c.early>=10)h+=p(`提早到 ${c.early} 分鐘，不算工時。`,'mut');
   if(c.late>r.set.grace)h+=p(`遲到 ${c.late} 分鐘。`,'mut');
   if(c.shut)h+=p('這天店休。','mut');
   c.wait.forEach(x=>{h+=p(`補打卡「${esc(x.k)} ${esc(x.t)}」等老闆核准。`,'st rest')});
