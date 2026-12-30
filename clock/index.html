@@ -83,7 +83,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut)}label input,label sel
 <dialog id="dlg"></dialog>
 <script>
 'use strict';
-const API='https://script.google.com/macros/s/AKfycbyku9Bgn9fKEhRRpLEs07OrM5Y47GPC9IquclMZ7oUQhUOwu6BPElfHAXoItVh8GNiDNg/exec',VER=6;
+const API='https://script.google.com/macros/s/AKfycbyku9Bgn9fKEhRRpLEs07OrM5Y47GPC9IquclMZ7oUQhUOwu6BPElfHAXoItVh8GNiDNg/exec',VER=8;
 /* ===== 打卡的計算(人事 > 出勤、薪資試算共用)=====
    時間是毫秒,一律台北時間;凌晨 5 點前算前一天;工時算到分鐘 */
 var ATK={in:'上班',bout:'空班開始',bin:'空班結束',out:'下班'};
@@ -215,13 +215,13 @@ const due=e=>{const s=shOf(e),g=segOf(s);return g&&!s[3]?atDue(punches(e),{d:tod
 let day0=today(),min0=0,tilesH='';
 function tick(){const t=now(),s=tw(t);$('clock').textContent=s.slice(11,19);$('date').textContent=+s.slice(0,4)+' 年 '+dl(s.slice(0,10));
   if(today()!==day0&&!$('dlg').open){day0=today();if(online)location.reload();else draw()}
-  const m=Math.floor(t/6e4);if(m!==min0){min0=m;if(DEV&&tab==='punch'&&!$('dlg').open)draw()}} /* 每分鐘看一次有沒有人過了時間還沒打卡 */
+  const m=Math.floor(t/6e4);if(m!==min0){min0=m;swap();if(DEV&&tab==='punch'&&!$('dlg').open)draw()}} /* 每分鐘看一次有沒有人過了時間還沒打卡 */
 
 /* 連線 */
 async function call(a,body,ms){
   const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||20000);
   try{
-    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({a,...(DEV||{}),...body}),signal:c.signal,cache:'no-store',credentials:'omit'});
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({a,v:VER,...(DEV||{}),...body}),signal:c.signal,cache:'no-store',credentials:'omit'});
     if(!r.ok)throw 0;const j=await r.json();
     online=true;if(j.code==='device'&&DEV)unpaired(j.err);return j;
   }catch(e){online=false;throw {net:1}}finally{clearTimeout(t);status()}
@@ -230,7 +230,7 @@ function status(){
   const e=$('sync');if(!DEV){e.textContent='';e.className='';return}
   const w=Q.length?`${Q.length} 筆打卡等待送出`:'';
   e.className=online===false?'off':'';
-  e.textContent=online===null?'連線中…':online?(w||'已連線，時間已校正'):'沒有連上網路，打卡會先存在這台平板'+(w?'（'+w+'）':'');
+  e.textContent=online===null?'連線中…':online?(w||'已連線，時間已校正・版本 '+VER):'沒有連上網路，打卡會先存在這台平板'+(w?'（'+w+'）':'');
 }
 async function refresh(){
   if(!DEV||busy)return;busy=true;
@@ -239,8 +239,17 @@ async function refresh(){
   }catch(e){}finally{busy=false}
   if(online)flush();
 }
-/* 有新版網頁：沒有人在用、也沒有等待送出的打卡，才重新載入。一小時內只試一次 */
-function newer(v){if(v>VER&&!$('dlg').open&&!Q.length&&Date.now()-LS.get('rl',0)>H&&LS.set('rl',Date.now()))location.reload()}
+/* 有新版網頁：先抓下來存好，確定是新的才換上，所以網路慢也不會又打開舊的。有人在打卡就等他打完、視窗關掉再換。等待送出的打卡存在平板，換了也不會不見 */
+let want=0,wantAt=0;
+function newer(v){if(v>VER)want=v;swap()}
+async function swap(){
+  if(!(want>VER)||$('dlg').open||!online||Date.now()-wantAt<2e4)return;wantAt=Date.now();
+  try{
+    const r=await fetch('./',{cache:'reload'}),h=r.ok?await r.text():'';if(!(+(h.match(/VER=(\d+)/)||[])[1]>VER))return;
+    if(self.caches)for(const k of await caches.keys())if(k.startsWith('clk-'))await (await caches.open(k)).put('./',new Response(h,{headers:{'Content-Type':'text/html; charset=utf-8'}}));
+  }catch(e){return}
+  if($('dlg').open)wantAt=0;else location.reload();
+}
 /* 斷網時先存在平板，連上後補送。每筆有自己的編號，重送不會重複 */
 let sending=false;
 async function flush(){
@@ -278,7 +287,7 @@ let view=0; /* 每換一個畫面加 1：背景讀完資料時，畫面還是同
 const open_=(h,wide)=>{view++;$('dlg').className=wide?'wide':'';$('dlg').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()},shut=()=>{clearTimeout(shut.t);if($('dlg').open)$('dlg').close()};
 const later=ms=>{clearTimeout(shut.t);shut.t=setTimeout(shut,ms)};
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg')||e.target.closest('[data-x]'))shut()});
-$('dlg').addEventListener('close',()=>{if($('dlg').open)return;clearTimeout(shut.t);$('dlg').innerHTML='';pad.key=null});
+$('dlg').addEventListener('close',()=>{if($('dlg').open)return;clearTimeout(shut.t);$('dlg').innerHTML='';pad.key=null;swap()});
 const okBox=(h,p,big,wait)=>{open_(`<div class="done" role="status" data-x><h2>${esc(h)}</h2>${big?`<div class="num${wait?' wait':''}">${esc(big)}</div>`:''}<p>${esc(p)}</p></div>`);later(wait?4500:2500)};
 
 /* PIN：平板只送加密後的值，不存也不送號碼 */
@@ -516,7 +525,7 @@ document.body.addEventListener('click',ev=>{
 /* 啟動 */
 tick();setInterval(tick,500);draw();refresh();
 setInterval(()=>{if(document.hidden||$('dlg').open)return;if(Q.length||online===false||Date.now()-at>12e4)refresh()},3e4);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-at>2e4)refresh()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(Date.now()-at>2e4)refresh();else swap()});
 addEventListener('online',refresh);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
