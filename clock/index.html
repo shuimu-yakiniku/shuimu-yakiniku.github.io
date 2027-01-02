@@ -83,7 +83,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut)}label input,label sel
 <dialog id="dlg"></dialog>
 <script>
 'use strict';
-const API='https://script.google.com/macros/s/AKfycbyku9Bgn9fKEhRRpLEs07OrM5Y47GPC9IquclMZ7oUQhUOwu6BPElfHAXoItVh8GNiDNg/exec',VER=8;
+const API='https://script.google.com/macros/s/AKfycbyku9Bgn9fKEhRRpLEs07OrM5Y47GPC9IquclMZ7oUQhUOwu6BPElfHAXoItVh8GNiDNg/exec',VER=9;
 /* ===== 打卡的計算(人事 > 出勤、薪資試算共用)=====
    時間是毫秒,一律台北時間;凌晨 5 點前算前一天;工時算到分鐘 */
 var ATK={in:'上班',bout:'空班開始',bin:'空班結束',out:'下班'};
@@ -124,7 +124,7 @@ function atMerge(raw,fix){
      nobr 不打空班:只看上班和下班,整天班自動扣 15:00–17:00,只上午或只晚上的班不扣}
    bad = 沒處理完不能結算;soft = 提醒而已 */
 function atCalc(ps,o){
-  var p=[],r={p:p,seg:[],w:0,act:0,early:0,late:0,ded:0,ot1:0,ot2:0,hol:0,bad:[],soft:[],open:null,last:null,sch:0,abs:false,br:0,eo:0,ex:0},lm=0;
+  var p=[],r={p:p,seg:[],w:0,act:0,early:0,late:0,ded:0,ot1:0,ot2:0,hol:0,bad:[],soft:[],open:null,last:null,sch:0,abs:false,br:0,eo:0,ex:0,lo:0,lb:0},lm=0;
   ps.slice().sort(function(a,b){return a.t-b.t}).forEach(function(x){var q=p[p.length-1];
     /* 同一動作 10 分鐘內按兩次:上班類取最早,下班類取最晚 */
     if(q&&q.k===x.k&&x.t-q.t<=6e5){if(x.k==='bout'||x.k==='out')p[p.length-1]=x}else p.push(x)});
@@ -136,13 +136,15 @@ function atCalc(ps,o){
       if(open)r.bad.push({k:x.k==='bin'?'bout':'out',lo:open.t,hi:x.t,m:atHm(open.t)+' '+ATK[open.k]+'後漏打「'+(x.k==='bin'?'空班開始':'下班')+'」'});
       else if(x.k==='bin'&&last!=='bout')r.bad.push({k:'bout',hi:x.t,m:'漏打「空班開始」'});
       open=x}
-    else if(open){r.seg.push({a:atMin(open.t),b:atMin(x.t)});open=null}
+    else if(open){r.seg.push({a:atMin(open.t),b:atMin(x.t),q:x});open=null}
     else r.bad.push({k:last==='bout'?'bin':'in',hi:x.t,m:'漏打「'+(last==='bout'?'空班結束':'上班')+'」'});
     last=x.k});
   r.open=open;r.last=last;
   /* 最後一筆是下班,比班表早。ex:老闆核准提早下班,多算的分鐘(打卡時間不動);eo:早退,超過寬限才記,只提醒,不影響工時和薪資 */
   if(last==='out'){lm=atMin(p.filter(function(x){return x.k==='out'}).pop().t);if(o.eout)r.ex=Math.max(0,atMin(o.eout)-lm);
-    var ea=G.length?G[G.length-1].b-lm-r.ex:0;if(ea>(o.grace||0))r.eo=ea}
+    var ea=G.length?G[G.length-1].b-lm-r.ex:0;if(ea>(o.grace||0))r.eo=ea;
+    /* 下班後換好衣服才打卡:晚 30 分鐘內算到班表下班時間。老闆改過或確認有在工作的(ed)照那個時間;超過 30 分鐘照實際時間 */
+    if(o.d>='2027-01-01'&&G.length&&!p.filter(function(x){return x.k==='out'}).pop().ed){var lo=lm-G[G.length-1].b;if(lo>0&&lo<=30)r.lo=lo}}
   if(open){if(o.live)r.seg.push({a:atMin(open.t),b:Math.max(atMin(open.t),atMin(o.now)),run:1});else r.bad.push({k:'out',lo:open.t,m:'漏打「下班」'})}
   else if(last==='bout'&&!o.live&&!o.ok)r.bad.push({k:'bin',lo:p[p.length-1].t,c:'空班後沒回來',m:'空班後沒有再打卡'});
   if(o.nobr){var A=atMin(atOn(o.d,15)),B=atMin(atOn(o.d,17)),S=[];
@@ -155,6 +157,9 @@ function atCalc(ps,o){
     if(g&&s.a<g.a){s.e=Math.min(s.b,g.a)-s.a;r.early+=s.e;s.p=s.a+s.e} /* 早到一律不算 */
     else if(g&&!g.hit&&s.a>g.a){s.l=s.a-g.a;r.late+=s.l}
     G.forEach(function(x){if(s.b>x.a&&s.a<x.b)x.hit=true});
+    /* 空班開始晚打 30 分鐘內,算到班表的空班時間;老闆改過的照改的 */
+    if(o.d>='2027-01-01'&&s.q&&s.q.k==='bout'&&!s.q.ed)for(var j=0;j<G.length-1;j++){var bl=s.b-G[j].b;if(bl>0&&bl<=30&&s.p<G[j].b&&s.b<=G[j+1].a){r.lb+=bl;r.w-=bl;break}}
+    if(r.lo&&!s.run&&s.b===lm){r.lo=Math.min(r.lo,s.b-s.p);r.w-=r.lo}
     r.act+=s.b-s.a-(s.x||0);r.w+=s.b-s.p});
   /* 一段跨過整個空班 = 可能忘了打空班 */
   if(!o.ok&&!o.live&&r.seg.some(function(s){
@@ -278,7 +283,7 @@ function doubt(e,k){
   if(L==='bout')return k==='out'?'你還沒打「空班結束」。'+ask:'你已經在空班中了。';
   if(k==='out'&&L==='in'&&g&&g.length>1&&t<atOn(d,g[1][0]))return `你 ${hm(atOn(d,g[1][0]))} 還有班，${nb(e)?'空班不用打卡':'去空班請按「空班開始」'}。`;
   if(k==='bout'&&g&&g.length===1)return '你今天後面沒有班了，離開請按「下班」。';
-  const x=k==='out'&&soonOut(e,t);if(x&&x.m>EOMAX)return `你的班到 ${hm(x.z)}，現在下班早了 ${durT(x.m)}。`;
+  const x=k==='out'&&soonOut(e,t);if(x&&x.m>EOMAX&&!lvOf(e,t))return `你的班到 ${hm(x.z)}，現在下班早了 ${durT(x.m)}。`;
   return '';
 }
 
@@ -347,6 +352,8 @@ function back(A,r,go,note){
   if(r.code==='nopin'){shut();say(r.err,1);refresh();return}
   if(r.code==='pin'||r.code==='locked')enter(A.e,go,note,r.err);else{shut();say(r.err||'沒有成功，請再試一次。',1)}
 }
+/* 比班表早走，又在整點或半點後 14 分鐘內打下班：問他主管是請他幾點走。回傳那個整點，不用問就是 0 */
+const LVMAX=14,lvOf=(e,t)=>{const z=soonOut(e,t),n=atMin(t)%30,v=(atMin(t)-n)*6e4,x=last(e);return z&&n>=1&&n<=LVMAX&&x&&x.t<v?v:0};
 /* 打卡 */
 function punchBox(A){
   const e=A.e,l=punches(e),nx=nextK(e),pid=rid(),ms=(S.miss||{})[e],sh=shOf(e),g=segOf(sh),soon=!(sh&&sh[3])&&!l.length&&g&&atMin(now())<atMin(atOn(today(),g[0][0]))-10;let sure='';$('dlg').dataset.who=e;
@@ -356,14 +363,14 @@ function punchBox(A){
   <p id="perr" class="bad" role="alert" style="margin:0" hidden></p>${ms?`<div class="card" style="margin:0"><span class="bad">${dl(ms.d)} 沒有打「${KN[ms.k]}」</span><button id="askmiss">補打卡</button></div>`:''}<div class="tri"><button id="mine">我的班和工時</button><button id="askfix">申請補打卡</button><button id="chpin">修改 PIN</button></div></div>`);
   later(45000);const err=m=>{$('perr').hidden=false;$('perr').textContent=m};
   /* 送出。up 是提早下班申請算到的時間，0 就是照實際時間 */
-  const send=async(b,k,t,up)=>{
-    const l=b.innerHTML,q=up?{up}:{};clearTimeout(shut.t);$('dlg').querySelectorAll('button').forEach(y=>y.disabled=true);b.textContent='記錄中…';
+  const send=async(b,k,t,up,lv)=>{
+    const l=b.innerHTML,q=up?{up}:lv?{lv}:{};clearTimeout(shut.t);$('dlg').querySelectorAll('button').forEach(y=>y.disabled=true);b.textContent='記錄中…';
     const keep=()=>{Q.push({e,h:A.h,k,t,pid,...q});const ok=LS.set('q',Q);status();draw();ok?okBox(nm(e)+' '+KN[k],'先存在這台平板，連上網路會自動送出。',hm(t),1):okBox('沒有記錄成功','網路和平板儲存都失敗，請用紙筆記下時間並告訴老闆。')};
     if(A.net&&online===false)return keep();
     try{
       const r=await call('punch',{e,h:A.h,k,t,pid,...q},12000);
-      if(r.ok){S.p.push({i:pid,e,k,t:r.t||t});LS.set('state',S);draw();
-        okBox(nm(e)+' '+KN[k],up?r.up?`已申請算到 ${hm(up)}，等老闆審核。`:`已記錄，但「算到 ${hm(up)}」沒有送出，請告訴老闆。`:'已記錄'+(k==='out'?'，今天工時 '+atDur(calcDay(punches(e),shOf(e),today(),{nobr:nb(e)}).w):''),hm(r.t||t));
+      if(r.ok){S.p.push(r.lv?{i:pid,e,k,t:r.lv,ed:1}:{i:pid,e,k,t:r.t||t});LS.set('state',S);draw();
+        okBox(nm(e)+' '+KN[k],up?r.up?`已申請算到 ${hm(up)}，等老闆審核。`:`已記錄，但「算到 ${hm(up)}」沒有送出，請告訴老闆。`:'已記錄'+(r.lv?'，算到 '+hm(r.lv):'')+(k==='out'?'，今天工時 '+atDur(calcDay(punches(e),shOf(e),today(),{nobr:nb(e)}).w):''),hm(r.t||t));
         if(k==='out')later(4000);setTimeout(refresh,3000);if(k==='out'||!LS.get('m_'+e,null))warm(e,A.h);return}
       if(r.code==='busy')return keep();
       if(A.dead)return;
@@ -372,17 +379,17 @@ function punchBox(A){
     }catch(z){keep()}
   };
   /* 事情做完提早下班：選主管同意、算到班表時間（老闆審核後才算），或照現在時間 */
-  const early=(x,t)=>{
+  const early=(x,t,v)=>{
     open_(`<div class="box"><div class="row"><h2 style="margin:0;font-size:28px">${esc(nm(e))} 下班</h2><button data-x>取消</button></div>
     <p class="shift num">你的班到 ${hm(x.z)}，現在是 ${hm(t)}，早了 ${durT(x.m)}。</p>
-    <div class="keys num"><button data-up="${x.z}">主管同意<br>算到 ${hm(x.z)}<small>老闆審核後才算</small></button><button data-up="0">照現在時間<br>${hm(t)} 下班<small>不用審核</small></button></div>
+    ${v?'<p style="margin:0">主管是請你幾點走？請照實際選，會留下紀錄。</p>':''}<div class="keys num">${v?`<button data-lv="${v}">${hm(v)} 請我走<br>算到 ${hm(v)}<small>之後在換衣服、休息</small></button>`:''}${x.m<=EOMAX?`<button data-up="${x.z}">主管同意<br>算到 ${hm(x.z)}<small>老闆審核後才算</small></button>`:''}<button data-up="0">${v?'剛剛才做完':'照現在時間'}<br>${hm(t)} 下班<small>不用審核</small></button></div>
     <p id="perr" class="bad" role="alert" style="margin:0" hidden></p></div>`);
-    later(45000);$('dlg').querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>send(b,'out',t,+b.dataset.up))};
+    later(45000);$('dlg').querySelectorAll('[data-up],[data-lv]').forEach(b=>b.onclick=()=>send(b,'out',t,+b.dataset.up||0,+b.dataset.lv||0))};
   $('dlg').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.k,x=last(e),t=Math.round(now());
     if(x&&x.k===k&&t-x.t<6e5)return err(`${hm(x.t)} 已經打過「${KN[k]}」了。`);
     const w=sure===k?'':doubt(e,k);if(w){sure=k;later(45000);return err(`${w}確定要打「${KN[k]}」就再按一次。`)}
-    const z=k==='out'&&soonOut(e,t);if(z&&z.m<=EOMAX)return early(z,t);
+    const z=k==='out'&&soonOut(e,t),v=z?lvOf(e,t):0;if(z&&(z.m<=EOMAX||v))return early(z,t,v);
     send(b,k,t,0)});
   $('mine').onclick=()=>myMine(A);
   $('chpin').onclick=()=>newPin(e,A.h,()=>okBox('PIN 已修改','下次打卡請用新的 PIN。'));
@@ -468,6 +475,8 @@ function detail(r,d){
   if(c.ex>0)h+=p(`提早 ${durT(c.ex)}下班，老闆核准，工時算到 ${hm(c.eout)}。`,'mut');
   if(c.eow)h+=p(`提早下班，申請算到 ${esc(c.eow.t)}，等老闆審核。`,'st rest');
   if(c.early>=10)h+=p(`提早到 ${c.early} 分鐘，不算工時。`,'mut');
+  if(c.lb>0)h+=p(`空班晚 ${c.lb} 分鐘打卡，算到班表的空班時間。`,'mut');
+  if(c.lo>0)h+=p(`下班晚 ${c.lo} 分鐘打卡，算到班表的下班時間。有留下來工作請告訴老闆。`,'mut');
   if(c.late>r.set.grace)h+=p(`遲到 ${c.late} 分鐘。`,'mut');
   if(c.shut)h+=p('這天店休。','mut');
   c.wait.forEach(x=>{h+=p(`補打卡「${esc(x.k)} ${esc(x.t)}」等老闆核准。`,'st rest')});
@@ -487,7 +496,7 @@ async function myLog(A){
   if(/^(pin|locked|nopin)$/.test(r.code||''))return back(A,r,myLog,LOGN);
   const op={核准補打卡:'核准補打卡',新增:'老闆新增',修改:'老闆修改',刪除:'老闆刪除',不核准:'補打卡沒有核准',提早下班照算:'提早下班，老闆核准',提早下班不算:'提早下班沒有核准'},eo=x=>/^提早下班/.test(x.op)&&x.t;
   open_(`<div class="box">${head}<div>${r.err?`<p class="bad">${esc(r.err)}</p>`:(r.wait.map(x=>`<div class="card"><div><b>${esc(wd(x.d))}　${x.k===EO?EO:'補打卡'}申請</b><div class="num">${x.k===EO?'算到':esc(x.k)} ${esc(x.t.slice(11,16))}</div><div>原因：${esc(x.why)}</div></div><span class="st rest">等老闆核准</span></div>`).join('')
-   +r.fix.map(x=>`<div class="card"><div><b>${esc(wd(x.d))}　${esc(op[x.op]||x.op)}</b><div class="num">${x.ok?esc(x.ok+' '+x.ot.slice(11,16)):''}${x.ok&&x.op==='修改'?' → ':''}${eo(x)?x.op==='提早下班照算'?'，工時算到 '+esc(x.t.slice(11,16)):'，照打卡時間算':x.op!=='刪除'&&x.k?esc(x.k+' '+x.t.slice(11,16)):''}</div>${x.why?`<div>原因：${esc(x.why)}</div>`:''}</div><span class="mut num">${esc(wd(x.at))} ${esc(x.at.slice(11,16))}</span></div>`).join('')||'<p>你的打卡沒有任何修改。</p>')}</div></div>`);later(6e4);
+   +r.fix.map(x=>`<div class="card"><div><b>${esc(wd(x.d))}　${esc(/^員工打卡時選/.test(x.why)?'打卡時自己選的':op[x.op]||x.op)}</b><div class="num">${x.ok?esc(x.ok+' '+x.ot.slice(11,16)):''}${x.ok&&x.op==='修改'?' → ':''}${eo(x)?x.op==='提早下班照算'?'，工時算到 '+esc(x.t.slice(11,16)):'，照打卡時間算':x.op!=='刪除'&&x.k?esc(x.k+' '+x.t.slice(11,16)):''}</div>${x.why?`<div>原因：${esc(x.why)}</div>`:''}</div><span class="mut num">${esc(wd(x.at))} ${esc(x.at.slice(11,16))}</span></div>`).join('')||'<p>你的打卡沒有任何修改。</p>')}</div></div>`);later(6e4);
 }
 const LOGN='輸入 PIN 看自己的修改紀錄。忘記了請找老闆重設。';
 
